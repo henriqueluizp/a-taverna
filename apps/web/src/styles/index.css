@@ -3,10 +3,186 @@
 :root {
   --bg-dark: #17110F;
   --wood-dark: #38251B;
+  --wood-mid: #4B3123;
   --wood-light: #805031;
   --gold: #E8B85C;
+  --gold-dim: #B58A3C;
   --parchment: #EAD7AD;
+  --parchment-muted: #BFA97E;
   --wine-red: #873C42;
   --moss-green: #526A49;
   --arcane-blue: #517BA3;
+
+  --surface-canvas: #17110F;
+  --surface-panel: #251913;
+  --surface-elevated: #312118;
+  --surface-sunken: #120D0B;
+  --border-warm: rgba(232, 184, 92, 0.22);
+  --border-subtle: rgba(234, 215, 173, 0.12);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+    background-color: var(--bg-dark);
+    color: var(--parchment);
+    font-family: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
+  }
+
+  button,
+  a,
+  select,
+  input,
+  textarea {
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+
+  button:not(:disabled),
+  a[href] {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
+  }
+}
+
+.font-display {
+  font-family: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
+  letter-spacing: 0.03em;
+}
+
+.font-ui {
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Superfícies de madeira e pergaminho da taverna */
+.tavern-panel {
+  background: linear-gradient(180deg, rgba(56, 37, 27, 0.94) 0%, rgba(33, 22, 16, 0.97) 100%);
+  border: 1px solid var(--border-warm);
+  box-shadow:
+    inset 0 1px 0 rgba(234, 215, 173, 0.08),
+    0 12px 32px rgba(0, 0, 0, 0.55);
+}
+
+.tavern-card-surface {
+  background: linear-gradient(180deg, rgba(49, 33, 24, 0.96) 0%, rgba(28, 19, 14, 0.98) 100%);
+  border: 1px solid rgba(232, 184, 92, 0.28);
+  box-shadow:
+    inset 0 1px 0 rgba(232, 184, 92, 0.12),
+    0 6px 18px rgba(0, 0, 0, 0.45);
+}
+
+.tavern-parchment {
+  background: linear-gradient(180deg, #EAD7AD 0%, #DFC693 100%);
+  color: #241710;
+  border: 1px solid #805031;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 250, 235, 0.6),
+    0 6px 18px rgba(0, 0, 0, 0.4);
+}
+
+.tavern-input {
+  background-color: var(--surface-sunken);
+  color: var(--parchment);
+  border: 1px solid rgba(128, 80, 49, 0.65);
+  transition: border-color 180ms ease-out, box-shadow 180ms ease-out;
+}
+
+.tavern-input:focus {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 2px rgba(232, 184, 92, 0.2);
+  outline: none;
+}
+
+.tavern-wood-bg {
+  background-color: #17110F;
+  background-image:
+    radial-gradient(ellipse at 50% 0%, rgba(232, 184, 92, 0.14) 0%, rgba(128, 80, 49, 0.08) 38%, rgba(23, 17, 15, 0.96) 78%),
+    repeating-linear-gradient(
+      90deg,
+      rgba(56, 37, 27, 0.18) 0px,
+      rgba(56, 37, 27, 0.18) 2px,
+      transparent 2px,
+      transparent 64px
+    );
+}
+
+/* Animação sutil de brasas/velas (desligada em reduced-motion) */
+@keyframes ember-float {
+  0% {
+    transform: translateY(0) scale(1);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.7;
+  }
+  80% {
+    opacity: 0.45;
+  }
+  100% {
+    transform: translateY(-90px) scale(0.5);
+    opacity: 0;
+  }
+}
+
+@keyframes candle-glow {
+  0%,
+  100% {
+    opacity: 0.78;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+.animate-ember {
+  animation: ember-float 5.5s ease-out infinite;
+}
+
+.animate-candle {
+  animation: candle-glow 3.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-ember,
+  .animate-candle {
+    animation: none !important;
+  }
+}
+
+.reduced-motion *,
+.reduced-motion *::before,
+.reduced-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
+/* Scrollbar discreta de taverna */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #17110F;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #523626;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #805031;
 }

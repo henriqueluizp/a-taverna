@@ -1,0 +1,252 @@
+import type { CharacterId, MatchStats, PlayerId, PublicGameState } from '@taverna/shared';
+import { CHARACTERS } from '@taverna/game-content';
+import { TavernModal } from '../../components/TavernModal.js';
+import { TavernButton } from '../../components/TavernButton.js';
+import { AvatarBadge, CharacterCard } from '../../components/AvatarAndCard.js';
+import { CrownIcon, EyeIcon, SparkleIcon, TrophyIcon } from '../../components/Icons.js';
+import type { ActiveEventBanner, FinishedMatchSummary } from '../../stores/useGameStore.js';
+
+export function CardDetailModal({
+  character,
+  onClose,
+}: {
+  character: CharacterId | null;
+  onClose: () => void;
+}) {
+  if (!character) return null;
+  const def = CHARACTERS[character];
+  return (
+    <TavernModal
+      open
+      onClose={onClose}
+      title={`${def.name} — ${def.title}`}
+      subtitle={def.personality}
+      maxWidthClass="max-w-md"
+    >
+      <div className="flex flex-col items-center gap-4 font-ui text-sm">
+        <CharacterCard character={character} disabled />
+        <p className="text-center text-[#EAD7AD]/85">{def.description}</p>
+        <div className="w-full rounded-xl border border-[#805031]/45 bg-[#17110F]/65 p-3.5 text-xs">
+          <div className="font-semibold text-[#E8B85C]">Habilidade</div>
+          <p className="mt-1 leading-relaxed text-[#EAD7AD]/90">{def.ability}</p>
+        </div>
+        <TavernButton variant="primary" onClick={onClose} className="w-full">
+          Entendi
+        </TavernButton>
+      </div>
+    </TavernModal>
+  );
+}
+
+export function KnowledgeModal({
+  items,
+  gameState,
+  onClose,
+}: {
+  items: { about: PlayerId; character: CharacterId; at: number }[] | null;
+  gameState: PublicGameState;
+  onClose: () => void;
+}) {
+  if (!items || items.length === 0) return null;
+  const aboutPlayer = gameState.players.find((p) => p.id === items[0]?.about);
+
+  return (
+    <TavernModal
+      open
+      onClose={onClose}
+      title="Informação secreta obtida"
+      subtitle={`Apenas você vê ${items.length > 1 ? 'estas cartas' : 'esta carta'} de ${aboutPlayer?.nickname ?? 'seu adversário'}.`}
+      maxWidthClass="max-w-lg"
+    >
+      <div className="flex flex-wrap justify-center gap-4 py-2">
+        {items.map((item, idx) => (
+          <CharacterCard key={`${item.about}_${item.character}_${idx}`} character={item.character} disabled />
+        ))}
+      </div>
+      <div className="mt-4 flex items-center justify-between gap-2 font-ui text-xs text-[#EAD7AD]/75">
+        <span className="inline-flex items-center gap-1.5">
+          <EyeIcon size={15} className="text-[#517BA3]" />
+          Guarde esse segredo com cuidado!
+        </span>
+        <TavernButton variant="primary" onClick={onClose}>
+          Fechar
+        </TavernButton>
+      </div>
+    </TavernModal>
+  );
+}
+
+export function EventBannerModal({
+  eventBanner,
+  onClose,
+}: {
+  eventBanner: ActiveEventBanner | null;
+  onClose: () => void;
+}) {
+  if (!eventBanner) return null;
+  return (
+    <TavernModal
+      open
+      onClose={onClose}
+      title={`Evento da Taverna: ${eventBanner.name}`}
+      subtitle="A taverna inteira sente a reviravolta!"
+      maxWidthClass="max-w-md"
+    >
+      <div className="flex flex-col items-center text-center font-ui">
+        <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-[#E8B85C]/60 bg-[#38251B] text-[#E8B85C]">
+          <SparkleIcon size={28} />
+        </div>
+        <p className="mt-4 text-sm leading-relaxed text-[#EAD7AD]">{eventBanner.description}</p>
+        <TavernButton variant="primary" onClick={onClose} className="mt-5 w-full">
+          Continuar partida
+        </TavernButton>
+      </div>
+    </TavernModal>
+  );
+}
+
+function formatDuration(seconds: number): string {
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+  return `${mins}m ${secs.toString().padStart(2, '0')}s`;
+}
+
+export function MatchSummaryOverlay({
+  summary,
+  gameState,
+  isHost,
+  busy,
+  onRematch,
+  onReturnLobby,
+}: {
+  summary: FinishedMatchSummary;
+  gameState: PublicGameState;
+  isHost: boolean;
+  busy: boolean;
+  onRematch: () => void;
+  onReturnLobby: () => void;
+}) {
+  const winnerPlayer = gameState.players.find((p) => p.id === summary.winner);
+
+  // Ordena classificação: vencedor primeiro, depois por influência restante, depois ouro acumulado
+  const ranked = [...gameState.players].sort((a, b) => {
+    if (a.id === summary.winner) return -1;
+    if (b.id === summary.winner) return 1;
+    if (a.influence !== b.influence) return b.influence - a.influence;
+    const statA = summary.stats[a.id];
+    const statB = summary.stats[b.id];
+    return (statB?.goldEarned ?? 0) - (statA?.goldEarned ?? 0);
+  });
+
+  const podium = ranked.slice(0, 3);
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
+      <div className="tavern-panel max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-2xl p-5 sm:p-6 font-ui">
+        <div className="text-center">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border-2 border-[#E8B85C] bg-[#38251B] text-[#E8B85C] shadow-[0_0_24px_rgba(232,184,92,0.35)]">
+            <TrophyIcon size={30} />
+          </div>
+          <h2 className="mt-3 font-display text-3xl font-bold text-[#E8B85C]">
+            Vitória de {winnerPlayer?.nickname ?? 'Campeão'}!
+          </h2>
+          <p className="mt-1 text-xs text-[#EAD7AD]/75 tabular-nums">
+            Duração da partida: {formatDuration(summary.durationSeconds)} • {gameState.round}{' '}
+            rodadas
+          </p>
+        </div>
+
+        {/* Pódio */}
+        <div className="mt-6 grid gap-3 sm:grid-cols-3">
+          {podium.map((p, idx) => (
+            <div
+              key={p.id}
+              className={`flex flex-col items-center rounded-xl border p-4 text-center ${
+                idx === 0
+                  ? 'border-[#E8B85C] bg-[#3B281B]'
+                  : 'border-[#805031]/50 bg-[#211610]'
+              }`}
+            >
+              <span className="inline-flex items-center gap-1 font-display text-sm font-bold text-[#E8B85C]">
+                {idx === 0 && <CrownIcon size={15} />} {idx + 1}º Lugar
+              </span>
+              <div className="mt-2">
+                <AvatarBadge
+                  avatar={p.avatar}
+                  name={p.nickname}
+                  isBot={p.isBot}
+                  size="lg"
+                  highlight={idx === 0}
+                />
+              </div>
+              <div className="mt-2 font-semibold text-[#EAD7AD]">{p.nickname}</div>
+              <div className="mt-0.5 text-xs text-[#EAD7AD]/70 tabular-nums">
+                {p.coins} moedas finais • {p.influence} influência{p.influence === 1 ? '' : 's'}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Tabela Completa de Estatísticas */}
+        <div className="mt-6 overflow-x-auto rounded-xl border border-[#805031]/45 bg-[#17110F]/70 p-3">
+          <table className="w-full text-left text-xs sm:text-sm">
+            <thead className="border-b border-[#805031]/40 text-[11px] uppercase text-[#EAD7AD]/65">
+              <tr>
+                <th className="py-2 pr-3">#</th>
+                <th className="py-2 pr-3">Jogador</th>
+                <th className="py-2 pr-3">Blefe (ok/total)</th>
+                <th className="py-2 pr-3">Desafios (ok/err)</th>
+                <th className="py-2 pr-3">Ouro ganho</th>
+                <th className="py-2">Eliminações</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#805031]/25">
+              {ranked.map((player, idx) => {
+                const st: MatchStats = summary.stats[player.id] ?? {
+                  bluffs: 0,
+                  bluffsSucceeded: 0,
+                  challengesCorrect: 0,
+                  challengesWrong: 0,
+                  goldEarned: 0,
+                  eliminations: 0,
+                };
+                return (
+                  <tr key={player.id}>
+                    <td className="py-2.5 pr-3 font-display font-bold text-[#E8B85C] tabular-nums">
+                      {idx + 1}º
+                    </td>
+                    <td className="py-2.5 pr-3 font-medium text-[#EAD7AD]">{player.nickname}</td>
+                    <td className="py-2.5 pr-3 tabular-nums">
+                      {st.bluffsSucceeded}/{st.bluffs}
+                    </td>
+                    <td className="py-2.5 pr-3 tabular-nums">
+                      {st.challengesCorrect}/{st.challengesWrong}
+                    </td>
+                    <td className="py-2.5 pr-3 text-[#E8B85C] tabular-nums">{st.goldEarned}</td>
+                    <td className="py-2.5 tabular-nums">{st.eliminations}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Botões finais */}
+        <div className="mt-6 flex flex-wrap items-center justify-end gap-3">
+          <TavernButton variant="secondary" onClick={onReturnLobby}>
+            Retornar ao lobby
+          </TavernButton>
+          {isHost ? (
+            <TavernButton variant="primary" loading={busy} onClick={onRematch}>
+              Revanche
+            </TavernButton>
+          ) : (
+            <span className="text-xs text-[#EAD7AD]/70">
+              Aguardando o anfitrião iniciar revanche...
+            </span>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
