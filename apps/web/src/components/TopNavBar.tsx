@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router';
-import { BookIcon, MugIcon, SettingsIcon, TrophyIcon } from './Icons.js';
+import { BookIcon, SettingsIcon, TrophyIcon } from './Icons.js';
 import { useSessionStore } from '../stores/useSessionStore.js';
 
 export function TopNavBar() {
@@ -33,8 +33,13 @@ export function TopNavBar() {
           to="/"
           className="flex items-center gap-2.5 text-[#E8B85C] hover:brightness-110"
         >
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#E8B85C]/45 bg-[#38251B]">
-            <MugIcon size={20} />
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#E8B85C]/45 bg-[#38251B] p-1">
+            <img
+              src="/assets/props/mug.png"
+              alt=""
+              className="pixel-art h-full w-full object-contain"
+              draggable={false}
+            />
           </span>
           <span className="font-display text-lg font-bold tracking-wide">A Taverna</span>
         </Link>

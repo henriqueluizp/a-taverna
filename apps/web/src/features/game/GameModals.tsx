@@ -1,3 +1,4 @@
+import { motion } from 'motion/react';
 import type { CharacterId, MatchStats, PlayerId, PublicGameState } from '@taverna/shared';
 import { CHARACTERS } from '@taverna/game-content';
 import { TavernModal } from '../../components/TavernModal.js';
@@ -5,6 +6,7 @@ import { TavernButton } from '../../components/TavernButton.js';
 import { AvatarBadge, CharacterCard } from '../../components/AvatarAndCard.js';
 import { CrownIcon, EyeIcon, SparkleIcon, TrophyIcon } from '../../components/Icons.js';
 import type { ActiveEventBanner, FinishedMatchSummary } from '../../stores/useGameStore.js';
+import { useSettingsStore } from '../../stores/useSettingsStore.js';
 
 export function CardDetailModal({
   character,
@@ -138,11 +140,22 @@ export function MatchSummaryOverlay({
     return (statB?.goldEarned ?? 0) - (statA?.goldEarned ?? 0);
   });
 
+  const reducedMotion = useSettingsStore((s) => s.reducedMotion);
   const podium = ranked.slice(0, 3);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm">
-      <div className="tavern-panel max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-2xl p-5 sm:p-6 font-ui">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Vitória de ${winnerPlayer?.nickname ?? 'Campeão'}`}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
+    >
+      <motion.div
+        initial={reducedMotion ? false : { opacity: 0, scale: 0.95 }}
+        animate={{ opacity: 1, scale: 1 }}
+        transition={{ duration: reducedMotion ? 0 : 0.26, ease: 'easeOut' }}
+        className="tavern-panel max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-2xl p-5 sm:p-6 font-ui"
+      >
         <div className="text-center">
           <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border-2 border-[#E8B85C] bg-[#38251B] text-[#E8B85C] shadow-[0_0_24px_rgba(232,184,92,0.35)]">
             <TrophyIcon size={30} />
@@ -246,7 +259,7 @@ export function MatchSummaryOverlay({
             </span>
           )}
         </div>
-      </div>
+      </motion.div>
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
+import { AnimatePresence, motion } from 'motion/react';
 import { TAVERN_EVENTS } from '@taverna/game-content';
 import type { ActionType, BlockType, CharacterId, PlayerId } from '@taverna/shared';
 import { TavernTableCanvas } from '../../rendering/TavernTableCanvas.js';
@@ -9,7 +10,6 @@ import {
   ArrowLeftIcon,
   ChatIcon,
   ClockIcon,
-  CoinIcon,
   EyeIcon,
   ShieldIcon,
   SparkleIcon,
@@ -22,6 +22,7 @@ import { useSessionStore } from '../../stores/useSessionStore.js';
 import { useSettingsStore } from '../../stores/useSettingsStore.js';
 import { useChatStore } from '../../stores/useChatStore.js';
 import { useToastStore } from '../../stores/useToastStore.js';
+import { useTableFxStore } from '../../animations/tableAnimations.js';
 import { useCountdown } from '../../hooks/useCountdown.js';
 import { ActionBar } from './ActionBar.js';
 import { ReactionBar } from './ReactionBar.js';
@@ -151,6 +152,7 @@ export function GamePage() {
     await emitWithAck('room:leave', {});
     useRoomStore.getState().setRoom(null);
     useGameStore.getState().resetGame();
+    useTableFxStore.getState().clearFx();
     useChatStore.getState().clearMessages();
     useSessionStore.getState().clearRoom();
     void navigate('/', { replace: true });
@@ -158,6 +160,7 @@ export function GamePage() {
 
   const handleReturnLobby = () => {
     useGameStore.getState().resetGame();
+    useTableFxStore.getState().clearFx();
     const targetCode = room?.code ?? code;
     if (targetCode) {
       void navigate(`/lobby/${targetCode}`, { replace: true });
@@ -268,21 +271,28 @@ export function GamePage() {
       <div className="flex min-h-0 flex-1 gap-2.5 p-2.5">
         <div className="flex min-h-0 flex-1 flex-col gap-2.5">
           {/* Banner de acontecimento recente */}
-          {recentBanner && (
-            <div
-              className={`shrink-0 rounded-xl border px-3 py-1.5 text-center font-ui text-xs font-medium ${
-                recentBanner.tone === 'danger'
-                  ? 'border-[#C4666D]/60 bg-[#421C20]/90 text-[#EAD7AD]'
-                  : recentBanner.tone === 'success'
-                    ? 'border-[#7CA06E]/60 bg-[#233320]/90 text-[#EAD7AD]'
-                    : recentBanner.tone === 'arcane'
-                      ? 'border-[#517BA3]/70 bg-[#1B2C3C]/90 text-[#EAD7AD]'
-                      : 'border-[#E8B85C]/50 bg-[#322217]/90 text-[#E8B85C]'
-              }`}
-            >
-              {recentBanner.text}
-            </div>
-          )}
+          <AnimatePresence mode="wait">
+            {recentBanner && (
+              <motion.div
+                key={recentBanner.id}
+                initial={reducedMotion ? false : { opacity: 0, y: -6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={reducedMotion ? undefined : { opacity: 0, y: -4 }}
+                transition={{ duration: reducedMotion ? 0 : 0.2, ease: 'easeOut' }}
+                className={`shrink-0 rounded-xl border px-3 py-1.5 text-center font-ui text-xs font-medium ${
+                  recentBanner.tone === 'danger'
+                    ? 'border-[#C4666D]/60 bg-[#421C20]/90 text-[#EAD7AD]'
+                    : recentBanner.tone === 'success'
+                      ? 'border-[#7CA06E]/60 bg-[#233320]/90 text-[#EAD7AD]'
+                      : recentBanner.tone === 'arcane'
+                        ? 'border-[#517BA3]/70 bg-[#1B2C3C]/90 text-[#EAD7AD]'
+                        : 'border-[#E8B85C]/50 bg-[#322217]/90 text-[#E8B85C]'
+                }`}
+              >
+                {recentBanner.text}
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           {/* Mesa PixiJS ocupando a maior parte da tela */}
           <div className="relative min-h-[240px] flex-1">
@@ -302,18 +312,27 @@ export function GamePage() {
           </div>
 
           {/* Janela de Reação (quando ativa) */}
-          {publicState.reactionWindow && (
-            <div className="shrink-0">
-              <ReactionBar
-                gameState={publicState}
-                selfId={selfId}
-                busy={busy}
-                onChallenge={() => void handleChallenge()}
-                onBlock={(bt, ch) => void handleBlock(bt, ch)}
-                onPass={() => void handlePass()}
-              />
-            </div>
-          )}
+          <AnimatePresence>
+            {publicState.reactionWindow && (
+              <motion.div
+                key={`rw_${publicState.reactionWindow.kind}_${publicState.stateVersion}`}
+                initial={reducedMotion ? false : { opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={reducedMotion ? undefined : { opacity: 0, y: 6 }}
+                transition={{ duration: reducedMotion ? 0 : 0.2, ease: 'easeOut' }}
+                className="shrink-0"
+              >
+                <ReactionBar
+                  gameState={publicState}
+                  selfId={selfId}
+                  busy={busy}
+                  onChallenge={() => void handleChallenge()}
+                  onBlock={(bt, ch) => void handleBlock(bt, ch)}
+                  onPass={() => void handlePass()}
+                />
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           {/* Região Inferior do Jogador Local */}
           {selfPlayer && (
@@ -340,9 +359,23 @@ export function GamePage() {
                     </div>
                     <div className="mt-0.5 flex flex-wrap items-center gap-3 text-xs text-[#EAD7AD]/80 tabular-nums">
                       <span className="inline-flex items-center gap-1 font-semibold text-[#E8B85C]">
-                        <CoinIcon size={14} /> {selfPlayer.coins} moedas
+                        <img
+                          src="/assets/props/coin.png"
+                          alt=""
+                          className="pixel-art h-4 w-4 object-contain"
+                          draggable={false}
+                        />
+                        {selfPlayer.coins} moedas
                       </span>
-                      <span>Sorte: {selfPlayer.luckToken ? '1 ficha' : '0'}</span>
+                      <span className="inline-flex items-center gap-1">
+                        <img
+                          src="/assets/props/luck-token.png"
+                          alt=""
+                          className={`pixel-art h-4 w-4 object-contain ${selfPlayer.luckToken ? '' : 'opacity-35 grayscale'}`}
+                          draggable={false}
+                        />
+                        Sorte: {selfPlayer.luckToken ? '1 ficha' : '0'}
+                      </span>
                       <span>Suspeita: {selfPlayer.suspicion}/100</span>
                       {privateState && privateState.knowledge.length > 0 && (
                         <button

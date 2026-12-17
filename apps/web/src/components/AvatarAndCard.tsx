@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { CharacterId } from '@taverna/shared';
 import { CHARACTERS } from '@taverna/game-content';
 import {
@@ -46,6 +47,8 @@ export function AvatarBadge({
   size?: 'sm' | 'md' | 'lg';
   highlight?: boolean;
 }) {
+  const [imgFailed, setImgFailed] = useState(false);
+
   const meta = AVATAR_META[avatar] ?? {
     label: name ?? 'Viajante',
     bg: '#4B3123',
@@ -60,15 +63,27 @@ export function AvatarBadge({
         ? 'h-14 w-14 text-base'
         : 'h-10 w-10 text-sm';
 
+  const hasAsset = Boolean(AVATAR_META[avatar]) && !imgFailed;
+
   return (
     <div
-      className={`relative inline-flex shrink-0 items-center justify-center rounded-xl font-display font-bold select-none border-2 ${dims} ${
+      className={`relative inline-flex shrink-0 items-center justify-center overflow-visible rounded-xl font-display font-bold select-none border-2 ${dims} ${
         highlight ? 'border-[#E8B85C] shadow-[0_0_12px_rgba(232,184,92,0.45)]' : 'border-[#805031]'
       }`}
       style={{ backgroundColor: meta.bg, color: meta.accent }}
       title={meta.label}
     >
-      <span>{meta.initials}</span>
+      {hasAsset ? (
+        <img
+          src={`/assets/avatars/${avatar}.png`}
+          alt={`Avatar ${meta.label}`}
+          onError={() => setImgFailed(true)}
+          className="pixel-art h-full w-full rounded-[9px] object-cover"
+          draggable={false}
+        />
+      ) : (
+        <span>{meta.initials}</span>
+      )}
       {isBot && (
         <span
           className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full border border-[#17110F] bg-[#517BA3] text-[#EAD7AD]"
@@ -124,16 +139,17 @@ export function CharacterCard({
   const secondaryColor = def?.palette[1] ?? '#38251B';
 
   const baseClass = compact
-    ? 'w-24 sm:w-28 rounded-xl p-2'
-    : 'w-32 sm:w-40 rounded-xl p-3';
+    ? 'w-24 sm:w-28 rounded-xl p-1.5'
+    : 'w-36 sm:w-44 rounded-xl p-2.5';
 
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={disabled}
+      aria-label={def ? `${def.name}, ${def.title}${revealed ? ' (revelada)' : ''}` : 'Carta oculta'}
       className={`group relative flex flex-col justify-between text-left transition-transform duration-150 ${baseClass} ${
-        revealed ? 'opacity-65 grayscale-[45%]' : 'hover:-translate-y-1'
+        revealed ? 'opacity-65 grayscale-[55%]' : 'hover:-translate-y-1'
       } ${
         selected
           ? 'ring-2 ring-[#E8B85C] shadow-[0_0_20px_rgba(232,184,92,0.45)] -translate-y-1'
@@ -141,50 +157,56 @@ export function CharacterCard({
       } ${disabled ? 'cursor-default hover:translate-y-0' : ''}`}
       style={{
         background: def
-          ? `linear-gradient(160deg, ${primaryColor}38 0%, #241812 45%, ${secondaryColor}66 100%)`
+          ? `linear-gradient(165deg, ${primaryColor}35 0%, #241812 48%, ${secondaryColor}66 100%)`
           : 'linear-gradient(160deg, #38251B 0%, #1C130E 100%)',
       }}
     >
       {def ? (
         <>
-          <div className="flex items-center justify-between gap-1">
-            <span
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#E8B85C]/40 bg-[#17110F]/75"
-              style={{ color: primaryColor }}
-            >
-              <CharacterEmblem character={def.id} size={compact ? 16 : 19} />
-            </span>
+          <div className="relative overflow-hidden rounded-lg border border-[#E8B85C]/30 bg-[#17110F]">
+            <img
+              src={`/assets/cards/${def.id}.png`}
+              alt={`Ilustração de ${def.name}, ${def.title}`}
+              className={`pixel-art w-full object-cover ${compact ? 'h-20 sm:h-24' : 'h-32 sm:h-36'}`}
+              draggable={false}
+            />
             {def.cost > 0 && (
-              <span className="inline-flex items-center gap-0.5 rounded-md bg-[#17110F]/80 px-1.5 py-0.5 font-ui text-[11px] font-semibold text-[#E8B85C] tabular-nums">
-                <CoinIcon size={12} />
+              <span className="absolute right-1 top-1 inline-flex items-center gap-0.5 rounded-md border border-[#E8B85C]/50 bg-[#17110F]/90 px-1.5 py-0.5 font-ui text-[10px] font-bold text-[#E8B85C] tabular-nums">
+                <CoinIcon size={10} />
                 {def.cost}
               </span>
             )}
           </div>
 
-          <div className="mt-2">
-            <div className="font-display text-sm font-bold leading-tight text-[#EAD7AD]">
+          <div className="mt-1.5 px-0.5">
+            <div className="font-display text-xs sm:text-sm font-bold leading-tight text-[#EAD7AD]">
               {def.name}
             </div>
-            <div className="font-ui text-[11px] font-medium text-[#E8B85C]/90">{def.title}</div>
+            <div className="font-ui text-[10px] sm:text-[11px] font-medium text-[#E8B85C]/90">
+              {def.title}
+            </div>
           </div>
 
           {!compact && (
-            <p className="mt-2 line-clamp-3 font-ui text-[11px] leading-snug text-[#EAD7AD]/80">
+            <p className="mt-1.5 line-clamp-3 px-0.5 font-ui text-[11px] leading-snug text-[#EAD7AD]/80">
               {def.ability}
             </p>
           )}
 
           {revealed && (
-            <div className="mt-2 rounded bg-[#873C42]/80 px-1.5 py-0.5 text-center font-ui text-[10px] font-semibold uppercase tracking-wider text-[#EAD7AD]">
+            <div className="mt-1.5 rounded bg-[#873C42]/85 px-1.5 py-0.5 text-center font-ui text-[10px] font-semibold uppercase tracking-wider text-[#EAD7AD]">
               Revelada
             </div>
           )}
         </>
       ) : (
-        <div className="flex min-h-[110px] flex-col items-center justify-center gap-2 text-[#E8B85C]/60">
-          <CrownIcon size={24} />
-          <span className="font-display text-xs uppercase tracking-widest">A Taverna</span>
+        <div className="overflow-hidden rounded-lg border border-[#E8B85C]/30 bg-[#17110F]">
+          <img
+            src="/assets/cards/card-back.png"
+            alt="Verso da carta de A Taverna"
+            className={`pixel-art w-full object-cover ${compact ? 'h-28' : 'h-44'}`}
+            draggable={false}
+          />
         </div>
       )}
     </button>

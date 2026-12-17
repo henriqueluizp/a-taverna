@@ -11,6 +11,9 @@ interface SettingsState extends PersistedSettings {
   setMusicVolume: (volume: number) => void;
   setSfxVolume: (volume: number) => void;
   setAmbientVolume: (volume: number) => void;
+  setMusicMuted: (muted: boolean) => void;
+  setSfxMuted: (muted: boolean) => void;
+  setAmbientMuted: (muted: boolean) => void;
   setReducedMotion: (reduced: boolean) => void;
 }
 
@@ -33,18 +36,30 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   },
   setMusicVolume(musicVolume) {
     const clamped = Math.max(0, Math.min(1, musicVolume));
-    set({ musicVolume: clamped });
-    persist({ ...get(), musicVolume: clamped });
+    set({ musicVolume: clamped, ...(clamped > 0 ? { musicMuted: false } : {}) });
+    persist({ ...get(), musicVolume: clamped, ...(clamped > 0 ? { musicMuted: false } : {}) });
   },
   setSfxVolume(sfxVolume) {
     const clamped = Math.max(0, Math.min(1, sfxVolume));
-    set({ sfxVolume: clamped });
-    persist({ ...get(), sfxVolume: clamped });
+    set({ sfxVolume: clamped, ...(clamped > 0 ? { sfxMuted: false } : {}) });
+    persist({ ...get(), sfxVolume: clamped, ...(clamped > 0 ? { sfxMuted: false } : {}) });
   },
   setAmbientVolume(ambientVolume) {
     const clamped = Math.max(0, Math.min(1, ambientVolume));
-    set({ ambientVolume: clamped });
-    persist({ ...get(), ambientVolume: clamped });
+    set({ ambientVolume: clamped, ...(clamped > 0 ? { ambientMuted: false } : {}) });
+    persist({ ...get(), ambientVolume: clamped, ...(clamped > 0 ? { ambientMuted: false } : {}) });
+  },
+  setMusicMuted(musicMuted) {
+    set({ musicMuted });
+    persist({ ...get(), musicMuted });
+  },
+  setSfxMuted(sfxMuted) {
+    set({ sfxMuted });
+    persist({ ...get(), sfxMuted });
+  },
+  setAmbientMuted(ambientMuted) {
+    set({ ambientMuted });
+    persist({ ...get(), ambientMuted });
   },
   setReducedMotion(reducedMotion) {
     set({ reducedMotion });

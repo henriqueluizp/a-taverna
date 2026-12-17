@@ -8,6 +8,8 @@ import { useRoomStore } from '../stores/useRoomStore.js';
 import { useGameStore } from '../stores/useGameStore.js';
 import { useChatStore } from '../stores/useChatStore.js';
 import { useToastStore } from '../stores/useToastStore.js';
+import { soundManager } from '../audio/soundManager.js';
+import { useTableFxStore } from '../animations/tableAnimations.js';
 
 export function useSocketSync() {
   const navigate = useNavigate();
@@ -94,7 +96,70 @@ export function useSocketSync() {
     const onPublicState = (raw: unknown) => {
       const parsed = ServerEvents['game:public-state'].safeParse(raw);
       if (!parsed.success) return;
-      useGameStore.getState().setPublicState(parsed.data);
+      const next = parsed.data;
+      const prev = useGameStore.getState().publicState;
+      useGameStore.getState().setPublicState(next);
+
+      const fx = useTableFxStore.getState();
+
+      // Início de nova partida -> animação de embaralhamento e distribuição
+      const isNewMatch =
+        !prev ||
+        prev.roomCode !== next.roomCode ||
+        next.stateVersion < prev.stateVersion ||
+        (prev.phase === 'finished' && next.phase !== 'finished');
+
+      if (isNewMatch) {
+        fx.enqueueFx({ kind: 'deal' });
+        soundManager.playSfx('card-slide');
+        const starter = next.players.find((p) => p.id === next.turnPlayer)?.nickname;
+        if (starter) {
+          fx.announce(`Partida iniciada! Rodada ${next.round}. Turno de ${starter}.`);
+        }
+        return;
+      }
+
+      // Mudança de turno -> anúncio acessível
+      if (prev.turnPlayer !== next.turnPlayer && next.phase !== 'finished') {
+        const turnName = next.players.find((p) => p.id === next.turnPlayer)?.nickname ?? 'Jogador';
+        fx.announce(`Rodada ${next.round}. Turno de ${turnName}.`);
+      }
+
+      // Diff de moedas confirmado pelo servidor -> moedas voando + SFX coin-drop
+      let anyCoinChange = false;
+      const gainers: Array<{ id: string; delta: number }> = [];
+      const losers: Array<{ id: string; delta: number }> = [];
+
+      for (const p of next.players) {
+        const old = prev.players.find((op) => op.id === p.id);
+        if (!old) continue;
+        const delta = p.coins - old.coins;
+        if (delta > 0) gainers.push({ id: p.id, delta });
+        else if (delta < 0) losers.push({ id: p.id, delta: -delta });
+      }
+
+      if (gainers.length === 1 && losers.length === 1 && gainers[0]!.delta === losers[0]!.delta) {
+        fx.enqueueFx({
+          kind: 'coin_transfer',
+          from: losers[0]!.id,
+          to: gainers[0]!.id,
+          amount: gainers[0]!.delta,
+        });
+        anyCoinChange = true;
+      } else {
+        for (const g of gainers) {
+          fx.enqueueFx({ kind: 'coin_transfer', from: 'treasury', to: g.id, amount: g.delta });
+          anyCoinChange = true;
+        }
+        for (const l of losers) {
+          fx.enqueueFx({ kind: 'coin_transfer', from: l.id, to: 'treasury', amount: l.delta });
+          anyCoinChange = true;
+        }
+      }
+
+      if (anyCoinChange) {
+        soundManager.playSfx('coin-drop');
+      }
     };
 
     const onPrivateState = (raw: unknown) => {
@@ -112,9 +177,40 @@ export function useSocketSync() {
         ? players.find((p) => p.id === parsed.data.target)?.nickname
         : null;
       const label = ACTION_LABELS[parsed.data.type];
-      useGameStore
-        .getState()
-        .pushBanner('gold', target ? `${actor} declarou ${label} contra ${target}.` : `${actor} declarou ${label}.`);
+      const msg = target ? `${actor} declarou ${label} contra ${target}.` : `${actor} declarou ${label}.`;
+
+      useGameStore.getState().pushBanner('gold', msg);
+      const fx = useTableFxStore.getState();
+      fx.announce(msg);
+
+      if (
+        (parsed.data.type === 'contratar_mercenario' ||
+          parsed.data.type === 'habilidade_assassina' ||
+          parsed.data.type === 'habilidade_barbaro') &&
+        parsed.data.target
+      ) {
+        fx.enqueueFx({
+          kind: 'attack',
+          actor: parsed.data.actor,
+          target: parsed.data.target,
+          label,
+        });
+        soundManager.playSfx('attack-strike');
+      } else if (
+        parsed.data.type === 'habilidade_alquimista' ||
+        parsed.data.type === 'habilidade_ilusionista'
+      ) {
+        fx.enqueueFx({
+          kind: 'card_swap',
+          actor: parsed.data.actor,
+          ...(parsed.data.target ? { target: parsed.data.target } : {}),
+        });
+        soundManager.playSfx('card-slide');
+      } else if (parsed.data.type === 'apostar_sorte') {
+        soundManager.playSfx('mug-clink');
+      } else {
+        soundManager.playSfx('card-slide');
+      }
     };
 
     const onChallengeResult = (raw: unknown) => {
@@ -123,17 +219,27 @@ export function useSocketSync() {
       const players = useGameStore.getState().publicState?.players ?? [];
       const challenger = players.find((p) => p.id === parsed.data.challenger)?.nickname ?? 'Desafiante';
       const challenged = players.find((p) => p.id === parsed.data.challenged)?.nickname ?? 'Jogador';
+      const fx = useTableFxStore.getState();
+
+      fx.enqueueFx({
+        kind: 'challenge',
+        challenger: parsed.data.challenger,
+        challenged: parsed.data.challenged,
+        truthful: parsed.data.truthful,
+      });
+      soundManager.playSfx('challenge-tension');
+
       if (parsed.data.truthful) {
         const charName = parsed.data.revealedCharacter
           ? CHARACTERS[parsed.data.revealedCharacter].title
           : 'a carta';
-        useGameStore
-          .getState()
-          .pushBanner('success', `${challenged} provou ter ${charName}! ${challenger} perde uma influência.`);
+        const msg = `${challenged} provou ter ${charName}! ${challenger} perde uma influência.`;
+        useGameStore.getState().pushBanner('success', msg);
+        fx.announce(msg);
       } else {
-        useGameStore
-          .getState()
-          .pushBanner('danger', `Blefe descoberto! ${challenged} mentiu para ${challenger}.`);
+        const msg = `Blefe descoberto! ${challenged} mentiu para ${challenger}.`;
+        useGameStore.getState().pushBanner('danger', msg);
+        fx.announce(msg);
       }
     };
 
@@ -142,14 +248,35 @@ export function useSocketSync() {
       if (!parsed.success) return;
       const players = useGameStore.getState().publicState?.players ?? [];
       const blocker = players.find((p) => p.id === parsed.data.blocker)?.nickname ?? 'Jogador';
-      useGameStore
-        .getState()
-        .pushBanner(
-          parsed.data.succeeded ? 'arcane' : 'danger',
-          parsed.data.succeeded
-            ? `${blocker} bloqueou a ação com sucesso!`
-            : `O bloqueio de ${blocker} falhou!`,
-        );
+      const msg = parsed.data.succeeded
+        ? `${blocker} bloqueou a ação com sucesso!`
+        : `O bloqueio de ${blocker} falhou!`;
+
+      useGameStore.getState().pushBanner(parsed.data.succeeded ? 'arcane' : 'danger', msg);
+      const fx = useTableFxStore.getState();
+      fx.enqueueFx({
+        kind: 'block',
+        blocker: parsed.data.blocker,
+        succeeded: parsed.data.succeeded,
+      });
+      fx.announce(msg);
+      soundManager.playSfx('block-shield');
+    };
+
+    const onCardRevealed = (raw: unknown) => {
+      const parsed = ServerEvents['game:card-revealed'].safeParse(raw);
+      if (!parsed.success) return;
+      const players = useGameStore.getState().publicState?.players ?? [];
+      const name = players.find((p) => p.id === parsed.data.playerId)?.nickname ?? 'Jogador';
+      const charTitle = CHARACTERS[parsed.data.character].title;
+      const fx = useTableFxStore.getState();
+      fx.enqueueFx({
+        kind: 'card_reveal',
+        playerId: parsed.data.playerId,
+        character: parsed.data.character,
+      });
+      fx.announce(`${name} revelou ${charTitle}.`);
+      soundManager.playSfx('card-slide');
     };
 
     const onPlayerEliminated = (raw: unknown) => {
@@ -157,7 +284,12 @@ export function useSocketSync() {
       if (!parsed.success) return;
       const players = useGameStore.getState().publicState?.players ?? [];
       const name = players.find((p) => p.id === parsed.data.playerId)?.nickname ?? 'Um jogador';
-      useGameStore.getState().pushBanner('danger', `${name} perdeu todas as influências e foi eliminado!`);
+      const msg = `${name} perdeu todas as influências e foi eliminado!`;
+      useGameStore.getState().pushBanner('danger', msg);
+      const fx = useTableFxStore.getState();
+      fx.enqueueFx({ kind: 'elimination', playerId: parsed.data.playerId });
+      fx.announce(msg);
+      soundManager.playSfx('elimination');
     };
 
     const onEventTriggered = (raw: unknown) => {
@@ -169,6 +301,10 @@ export function useSocketSync() {
         description: parsed.data.description,
         triggeredAt: Date.now(),
       });
+      const fx = useTableFxStore.getState();
+      fx.enqueueFx({ kind: 'event', name: parsed.data.name });
+      fx.announce(`Evento da taverna: ${parsed.data.name}. ${parsed.data.description}`);
+      soundManager.playSfx('event-fanfare');
     };
 
     const onGameFinished = (raw: unknown) => {
@@ -179,6 +315,12 @@ export function useSocketSync() {
         durationSeconds: parsed.data.durationSeconds,
         stats: parsed.data.stats,
       });
+      const players = useGameStore.getState().publicState?.players ?? [];
+      const winnerName = players.find((p) => p.id === parsed.data.winner)?.nickname ?? 'Campeão';
+      const fx = useTableFxStore.getState();
+      fx.enqueueFx({ kind: 'victory', winner: parsed.data.winner });
+      fx.announce(`Fim da partida! Vitória de ${winnerName}!`);
+      soundManager.playSfx('victory-fanfare');
     };
 
     const onChatMessage = (raw: unknown) => {
@@ -201,6 +343,7 @@ export function useSocketSync() {
     socket.on('game:action-declared', onActionDeclared);
     socket.on('game:challenge-result', onChallengeResult);
     socket.on('game:block-result', onBlockResult);
+    socket.on('game:card-revealed', onCardRevealed);
     socket.on('game:player-eliminated', onPlayerEliminated);
     socket.on('game:event-triggered', onEventTriggered);
     socket.on('game:finished', onGameFinished);
@@ -224,6 +367,7 @@ export function useSocketSync() {
       socket.off('game:action-declared', onActionDeclared);
       socket.off('game:challenge-result', onChallengeResult);
       socket.off('game:block-result', onBlockResult);
+      socket.off('game:card-revealed', onCardRevealed);
       socket.off('game:player-eliminated', onPlayerEliminated);
       socket.off('game:event-triggered', onEventTriggered);
       socket.off('game:finished', onGameFinished);
@@ -231,7 +375,6 @@ export function useSocketSync() {
     };
   }, [navigate]);
 
-  // Se o jogador estiver em /lobby ou /game mas a sala for limpa, mantém consistente
   useEffect(() => {
     void location.pathname;
   }, [location.pathname]);

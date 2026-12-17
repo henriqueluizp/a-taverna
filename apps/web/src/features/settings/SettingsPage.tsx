@@ -6,6 +6,7 @@ import { ArrowLeftIcon, SettingsIcon, VolumeIcon } from '../../components/Icons.
 import { useSettingsStore } from '../../stores/useSettingsStore.js';
 import { useToastStore } from '../../stores/useToastStore.js';
 import { TavernButton } from '../../components/TavernButton.js';
+import { soundManager } from '../../audio/soundManager.js';
 
 export function SettingsPage() {
   const {
@@ -14,12 +15,18 @@ export function SettingsPage() {
     musicVolume,
     sfxVolume,
     ambientVolume,
+    musicMuted,
+    sfxMuted,
+    ambientMuted,
     reducedMotion,
     setNickname,
     setAvatar,
     setMusicVolume,
     setSfxVolume,
     setAmbientVolume,
+    setMusicMuted,
+    setSfxMuted,
+    setAmbientMuted,
     setReducedMotion,
   } = useSettingsStore();
 
@@ -103,41 +110,95 @@ export function SettingsPage() {
                   id: 'vol-music',
                   label: 'Música da taverna',
                   value: musicVolume,
+                  muted: musicMuted,
                   onChange: setMusicVolume,
+                  onToggleMute: () => setMusicMuted(!musicMuted),
                 },
                 {
                   id: 'vol-sfx',
                   label: 'Efeitos sonoros (cartas, moedas, desafios)',
                   value: sfxVolume,
+                  muted: sfxMuted,
                   onChange: setSfxVolume,
+                  onToggleMute: () => setSfxMuted(!sfxMuted),
                 },
                 {
                   id: 'vol-ambient',
                   label: 'Ambiente (lareira e salão)',
                   value: ambientVolume,
+                  muted: ambientMuted,
                   onChange: setAmbientVolume,
+                  onToggleMute: () => setAmbientMuted(!ambientMuted),
                 },
               ].map((ctrl) => (
-                <div key={ctrl.id}>
-                  <div className="flex items-center justify-between text-sm">
+                <div key={ctrl.id} className="rounded-xl border border-[#805031]/35 bg-[#17110F]/45 p-3">
+                  <div className="flex items-center justify-between gap-2 text-sm">
                     <label htmlFor={ctrl.id} className="text-[#EAD7AD]">
                       {ctrl.label}
                     </label>
-                    <span className="font-mono text-xs text-[#E8B85C] tabular-nums">
-                      {Math.round(ctrl.value * 100)}%
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-xs text-[#E8B85C] tabular-nums">
+                        {ctrl.muted ? 'Mudo' : `${Math.round(ctrl.value * 100)}%`}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={ctrl.onToggleMute}
+                        aria-pressed={ctrl.muted}
+                        aria-label={ctrl.muted ? `Ativar ${ctrl.label}` : `Silenciar ${ctrl.label}`}
+                        className={`min-h-[32px] rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors ${
+                          ctrl.muted
+                            ? 'border-[#873C42] bg-[#873C42]/45 text-[#EAD7AD]'
+                            : 'border-[#805031]/60 bg-[#2C1D15] text-[#EAD7AD]/85 hover:border-[#E8B85C]'
+                        }`}
+                      >
+                        {ctrl.muted ? 'Silenciado' : 'Silenciar'}
+                      </button>
+                    </div>
                   </div>
                   <input
                     id={ctrl.id}
                     type="range"
                     min={0}
                     max={100}
-                    value={Math.round(ctrl.value * 100)}
+                    value={ctrl.muted ? 0 : Math.round(ctrl.value * 100)}
                     onChange={(e) => ctrl.onChange(Number(e.target.value) / 100)}
-                    className="mt-1.5 w-full accent-[#E8B85C]"
+                    className="mt-2 w-full accent-[#E8B85C]"
                   />
                 </div>
               ))}
+
+              <div className="flex flex-wrap gap-2 pt-1">
+                <TavernButton
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    soundManager.unlock();
+                    soundManager.playSfx('coin-drop');
+                  }}
+                >
+                  Testar moedas
+                </TavernButton>
+                <TavernButton
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    soundManager.unlock();
+                    soundManager.playSfx('mug-clink');
+                  }}
+                >
+                  Testar canecas
+                </TavernButton>
+                <TavernButton
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => {
+                    soundManager.unlock();
+                    soundManager.playSfx('event-fanfare');
+                  }}
+                >
+                  Testar fanfarra
+                </TavernButton>
+              </div>
             </div>
           </section>
 

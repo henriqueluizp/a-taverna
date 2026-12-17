@@ -1,4 +1,5 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import type { ButtonHTMLAttributes, MouseEvent, ReactNode } from 'react';
+import { soundManager } from '../audio/soundManager.js';
 
 export type TavernButtonVariant = 'primary' | 'secondary' | 'danger' | 'success' | 'arcane' | 'ghost';
 export type TavernButtonSize = 'sm' | 'md' | 'lg';
@@ -40,12 +41,21 @@ export function TavernButton({
   className = '',
   children,
   type = 'button',
+  onClick,
   ...props
 }: TavernButtonProps) {
+  const handleClick = (e: MouseEvent<HTMLButtonElement>) => {
+    if (!disabled && !loading) {
+      soundManager.playSfx('wood-knock');
+    }
+    onClick?.(e);
+  };
+
   return (
     <button
       type={type}
       disabled={disabled || loading}
+      onClick={handleClick}
       className={`inline-flex items-center justify-center transition-[transform,filter,background-color,border-color] duration-150 disabled:opacity-45 disabled:cursor-not-allowed disabled:active:scale-100 select-none ${VARIANT_CLASSES[variant]} ${SIZE_CLASSES[size]} ${className}`}
       {...props}
     >

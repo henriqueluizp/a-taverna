@@ -10,17 +10,52 @@ import { ConnectionBanner } from './components/ConnectionBanner.js';
 import { ToastContainer } from './components/ToastContainer.js';
 import { useSocketSync } from './hooks/useSocketSync.js';
 import { useSettingsStore } from './stores/useSettingsStore.js';
+import { soundManager } from './audio/soundManager.js';
+import { preloadDefaultTavernAssets } from './rendering/textureRegistry.js';
+import { useTableFxStore } from './animations/tableAnimations.js';
 
 export function App() {
   useSocketSync();
   const reducedMotion = useSettingsStore((s) => s.reducedMotion);
+  const musicVolume = useSettingsStore((s) => s.musicVolume);
+  const sfxVolume = useSettingsStore((s) => s.sfxVolume);
+  const ambientVolume = useSettingsStore((s) => s.ambientVolume);
+  const musicMuted = useSettingsStore((s) => s.musicMuted);
+  const sfxMuted = useSettingsStore((s) => s.sfxMuted);
+  const ambientMuted = useSettingsStore((s) => s.ambientMuted);
+  const liveAnnouncement = useTableFxStore((s) => s.liveAnnouncement);
 
   useEffect(() => {
     document.documentElement.classList.toggle('reduced-motion', reducedMotion);
   }, [reducedMotion]);
 
+  useEffect(() => {
+    void preloadDefaultTavernAssets();
+    const unbind = soundManager.bindUserGestureUnlock();
+    return () => {
+      unbind();
+      soundManager.dispose();
+    };
+  }, []);
+
+  useEffect(() => {
+    soundManager.syncSettings({
+      musicVolume,
+      sfxVolume,
+      ambientVolume,
+      musicMuted,
+      sfxMuted,
+      ambientMuted,
+    });
+  }, [musicVolume, sfxVolume, ambientVolume, musicMuted, sfxMuted, ambientMuted]);
+
   return (
     <>
+      {/* Região aria-live para anúncios acessíveis de turno, ações, desafios e eventos */}
+      <div role="status" aria-live="polite" aria-atomic="true" className="sr-only">
+        {liveAnnouncement}
+      </div>
+
       <ConnectionBanner />
       <Routes>
         <Route path="/" element={<HomePage />} />

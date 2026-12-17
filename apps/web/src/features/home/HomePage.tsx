@@ -11,7 +11,6 @@ import {
   BookIcon,
   BotIcon,
   LockIcon,
-  MugIcon,
   PlusIcon,
   RefreshIcon,
   SettingsIcon,
@@ -170,6 +169,18 @@ export function HomePage() {
       {!reducedMotion && (
         <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
           <div className="animate-candle absolute -top-24 left-1/2 h-80 w-[520px] -translate-x-1/2 rounded-full bg-[#E8B85C]/10 blur-3xl" />
+          <img
+            src="/assets/props/candle.png"
+            alt=""
+            className="pixel-art animate-candle hidden lg:block absolute bottom-6 left-8 h-20 w-auto opacity-65"
+            draggable={false}
+          />
+          <img
+            src="/assets/props/candle.png"
+            alt=""
+            className="pixel-art animate-candle hidden lg:block absolute bottom-6 right-8 h-20 w-auto opacity-65"
+            draggable={false}
+          />
           {[14, 29, 48, 66, 82].map((leftPct, i) => (
             <span
               key={leftPct}
@@ -192,10 +203,13 @@ export function HomePage() {
               <span>Blefe, dedução social e estratégia na rede local</span>
             </div>
 
-            <div className="flex items-center gap-4">
-              <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border-2 border-[#E8B85C]/70 bg-gradient-to-b from-[#4B3123] to-[#261811] text-[#E8B85C] shadow-[0_0_28px_rgba(232,184,92,0.22)]">
-                <MugIcon size={34} />
-              </div>
+            <div className="flex flex-wrap items-center gap-4">
+              <img
+                src="/assets/logo-taverna.png"
+                alt="Brasão de A Taverna"
+                className="pixel-art h-20 w-auto shrink-0 drop-shadow-[0_6px_18px_rgba(232,184,92,0.28)]"
+                draggable={false}
+              />
               <div>
                 <h1 className="font-display text-4xl font-bold tracking-wide text-[#E8B85C] sm:text-5xl">
                   A Taverna

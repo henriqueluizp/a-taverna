@@ -63,6 +63,11 @@
   font-variant-numeric: tabular-nums;
 }
 
+.pixel-art {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
 /* Superfícies de madeira e pergaminho da taverna */
 .tavern-panel {
   background: linear-gradient(180deg, rgba(56, 37, 27, 0.94) 0%, rgba(33, 22, 16, 0.97) 100%);
@@ -105,14 +110,10 @@
 .tavern-wood-bg {
   background-color: #17110F;
   background-image:
-    radial-gradient(ellipse at 50% 0%, rgba(232, 184, 92, 0.14) 0%, rgba(128, 80, 49, 0.08) 38%, rgba(23, 17, 15, 0.96) 78%),
-    repeating-linear-gradient(
-      90deg,
-      rgba(56, 37, 27, 0.18) 0px,
-      rgba(56, 37, 27, 0.18) 2px,
-      transparent 2px,
-      transparent 64px
-    );
+    radial-gradient(ellipse at 50% 0%, rgba(232, 184, 92, 0.14) 0%, rgba(128, 80, 49, 0.08) 38%, rgba(23, 17, 15, 0.94) 78%),
+    url('/assets/props/wood-tile.png');
+  background-size: auto, 128px 128px;
+  background-blend-mode: normal, soft-light;
 }
 
 /* Animação sutil de brasas/velas (desligada em reduced-motion) */

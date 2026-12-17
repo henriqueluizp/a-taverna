@@ -57,15 +57,21 @@ export interface PersistedSettings {
   musicVolume: number;
   sfxVolume: number;
   ambientVolume: number;
+  musicMuted: boolean;
+  sfxMuted: boolean;
+  ambientMuted: boolean;
   reducedMotion: boolean;
 }
 
 export const DEFAULT_SETTINGS: PersistedSettings = {
   nickname: 'Aventureiro',
   avatar: 'aventureiro',
-  musicVolume: 0.55,
+  musicVolume: 0.45,
   sfxVolume: 0.75,
-  ambientVolume: 0.45,
+  ambientVolume: 0.4,
+  musicMuted: false,
+  sfxMuted: false,
+  ambientMuted: false,
   reducedMotion: false,
 };
 
@@ -92,6 +98,16 @@ export function loadPersistedSettings(): PersistedSettings {
         typeof parsed.ambientVolume === 'number'
           ? Math.max(0, Math.min(1, parsed.ambientVolume))
           : DEFAULT_SETTINGS.ambientVolume,
+      musicMuted:
+        typeof parsed.musicMuted === 'boolean'
+          ? parsed.musicMuted
+          : DEFAULT_SETTINGS.musicMuted,
+      sfxMuted:
+        typeof parsed.sfxMuted === 'boolean' ? parsed.sfxMuted : DEFAULT_SETTINGS.sfxMuted,
+      ambientMuted:
+        typeof parsed.ambientMuted === 'boolean'
+          ? parsed.ambientMuted
+          : DEFAULT_SETTINGS.ambientMuted,
       reducedMotion:
         typeof parsed.reducedMotion === 'boolean'
           ? parsed.reducedMotion
