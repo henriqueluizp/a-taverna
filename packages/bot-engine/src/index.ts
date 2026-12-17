@@ -1,31 +1,68 @@
-import type {
-  BotDifficulty,
-  BotObservation,
-  BotPersonality,
-  PlayerActionIntent,
-  ReactionIntent,
-} from '@taverna/shared';
 import { DIFFICULTIES, PERSONALITIES } from '@taverna/config';
 
-export interface BotDecisionContext {
-  difficulty: BotDifficulty;
-  personality: BotPersonality;
-  observation: BotObservation;
-}
+export {
+  sanitizeObservation,
+  type BotAgent,
+  type BotChatState,
+  type BotDecisionContext,
+  type BotMemoryLike,
+  type BotMemorySnapshot,
+  type DeclaredCharacterRecord,
+  type MaybeSpeakContext,
+  type MonteCarloResult,
+  type ObservedCardBelief,
+  type OpponentMemoryRecord,
+} from './types.js';
 
-/**
- * Contrato principal da IA clássica dos bots (implementação completa na Fase 3).
- * Opera estritamente sobre BotObservation (sem acesso a estado oculto).
- */
-export interface BotAgent {
-  decideAction(ctx: BotDecisionContext): PlayerActionIntent;
-  decideReaction(ctx: BotDecisionContext): ReactionIntent;
-  decideCards(ctx: BotDecisionContext, options: string[], mustPick: number): string[];
-}
+export { BotMemory } from './memory.js';
+
+export {
+  computeCardCounts,
+  estimateBlockProbability,
+  estimateChallengeRisk,
+  estimateCharacterProbability,
+  evaluateThreat,
+  hypergeometricAtLeastOne,
+  type CardCountReport,
+} from './inference.js';
+
+export {
+  evaluateCardKeepValue,
+  getAliveOpponents,
+  getOwnActiveCharacters,
+  getSelfPlayer,
+  getValidActions,
+  getValidReactions,
+  scoreActions,
+  scoreReactions,
+  selectCardsByUtility,
+  type ScoredChoice,
+} from './utility.js';
+
+export { runMonteCarloAction, runMonteCarloReaction } from './montecarlo.js';
+
+export { computeReactionDelayMs, createInitialChatState, maybeSpeak } from './chat.js';
+
+export {
+  chooseAction,
+  chooseCard,
+  chooseReaction,
+  createBotAgent,
+  TavernaBot,
+  type CreateBotOptions,
+} from './bot.js';
+
+export {
+  decideActionInWorker,
+  decideReactionInWorker,
+  executeWorkerRequestSync,
+  type BotWorkerRequest,
+  type BotWorkerResponse,
+} from './worker.js';
 
 export const BOT_ENGINE_META = {
-  version: '0.1.0',
-  phase: 'skeleton',
+  version: '0.3.0',
+  phase: 'bots-complete',
   personalities: Object.keys(PERSONALITIES),
   difficulties: Object.keys(DIFFICULTIES),
 } as const;

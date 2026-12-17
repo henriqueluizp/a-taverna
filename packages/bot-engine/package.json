@@ -6,5 +6,13 @@
   "main": "src/index.ts",
   "types": "src/index.ts",
   "scripts": { "typecheck": "tsc -p tsconfig.json" },
-  "dependencies": { "@taverna/shared": "workspace:*", "@taverna/config": "workspace:*", "@taverna/game-engine": "workspace:*" }
+  "dependencies": {
+    "@taverna/shared": "workspace:*",
+    "@taverna/config": "workspace:*",
+    "@taverna/game-content": "workspace:*",
+    "@taverna/game-engine": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.4"
+  }
 }

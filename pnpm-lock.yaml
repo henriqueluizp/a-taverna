@@ -11,6 +11,21 @@ importers:
       '@eslint/js':
         specifier: ^9.39.0
         version: 9.39.5
+      '@taverna/bot-engine':
+        specifier: workspace:*
+        version: link:packages/bot-engine
+      '@taverna/config':
+        specifier: workspace:*
+        version: link:packages/config
+      '@taverna/game-content':
+        specifier: workspace:*
+        version: link:packages/game-content
+      '@taverna/game-engine':
+        specifier: workspace:*
+        version: link:packages/game-engine
+      '@taverna/shared':
+        specifier: workspace:*
+        version: link:packages/shared
       eslint:
         specifier: ^9.39.0
         version: 9.39.5(jiti@2.7.0)
@@ -23,6 +38,9 @@ importers:
       prettier:
         specifier: ^3.6.0
         version: 3.10.3
+      tsx:
+        specifier: ^4.19.3
+        version: 4.23.16
       typescript:
         specifier: ~5.9.3
         version: 5.9.3
@@ -163,12 +181,19 @@ importers:
       '@taverna/config':
         specifier: workspace:*
         version: link:../config
+      '@taverna/game-content':
+        specifier: workspace:*
+        version: link:../game-content
       '@taverna/game-engine':
         specifier: workspace:*
         version: link:../game-engine
       '@taverna/shared':
         specifier: workspace:*
         version: link:../shared
+    devDependencies:
+      '@types/node':
+        specifier: ^22.13.4
+        version: 22.20.8
 
   packages/config:
     dependencies:
