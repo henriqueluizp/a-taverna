@@ -1,14 +1,59 @@
+import { useState } from 'react';
 import { Link } from 'react-router';
 import { BASIC_ACTIONS, CHARACTERS, TAVERN_EVENTS } from '@taverna/game-content';
 import { GAME_CONFIG } from '@taverna/config';
 import { TopNavBar } from '../../components/TopNavBar.js';
 import { CharacterCard } from '../../components/AvatarAndCard.js';
-import { ArrowLeftIcon, CoinIcon, ShieldIcon, SparkleIcon, SwordIcon } from '../../components/Icons.js';
+import { TavernButton } from '../../components/TavernButton.js';
+import {
+  ArrowLeftIcon,
+  CoinIcon,
+  HelpIcon,
+  ShieldIcon,
+  SparkleIcon,
+  SwordIcon,
+} from '../../components/Icons.js';
+import { emitWithAck } from '../../services/socket.js';
+import { useSettingsStore } from '../../stores/useSettingsStore.js';
+import { useSessionStore } from '../../stores/useSessionStore.js';
+import { useToastStore } from '../../stores/useToastStore.js';
+import { OnboardingModal } from '../onboarding/OnboardingModal.js';
 
 export function TutorialPage() {
+  const [onboardingOpen, setOnboardingOpen] = useState(false);
+  const [startingBots, setStartingBots] = useState(false);
+  const nickname = useSettingsStore((s) => s.nickname);
+  const avatar = useSettingsStore((s) => s.avatar);
+  const deviceToken = useSessionStore((s) => s.deviceToken);
+  const pushToast = useToastStore((s) => s.pushToast);
+
   const characters = Object.values(CHARACTERS);
   const basicActions = Object.values(BASIC_ACTIONS);
   const events = Object.values(TAVERN_EVENTS);
+
+  const handleQuickBots = async () => {
+    const clean = nickname.trim();
+    if (clean.length < 2) {
+      pushToast('warning', 'Escolha um apelido com pelo menos 2 caracteres no menu.');
+      return;
+    }
+    setStartingBots(true);
+    const ack = await emitWithAck('room:create', {
+      nickname: clean,
+      avatar,
+      deviceToken,
+      settings: {
+        isPrivate: true,
+        maxPlayers: 6,
+        botCount: 3,
+        botDifficulty: 'normal',
+      },
+    });
+    setStartingBots(false);
+    if (!ack.ok) {
+      pushToast('error', ack.message);
+    }
+  };
 
   return (
     <div className="tavern-wood-bg min-h-screen">
@@ -23,13 +68,23 @@ export function TutorialPage() {
               Tudo o que você precisa para blefar, desafiar e sobreviver à mesa.
             </p>
           </div>
-          <Link
-            to="/"
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[#805031]/60 bg-[#2C1D15] px-4 py-2 font-ui text-sm text-[#EAD7AD] hover:border-[#E8B85C]"
-          >
-            <ArrowLeftIcon size={16} />
-            Voltar
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <TavernButton
+              variant="primary"
+              size="md"
+              icon={<HelpIcon size={16} />}
+              onClick={() => setOnboardingOpen(true)}
+            >
+              Guia rápido
+            </TavernButton>
+            <Link
+              to="/"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[#805031]/60 bg-[#2C1D15] px-4 py-2 font-ui text-sm text-[#EAD7AD] hover:border-[#E8B85C]"
+            >
+              <ArrowLeftIcon size={16} />
+              Voltar
+            </Link>
+          </div>
         </div>
 
         {/* Objetivo e Recursos Iniciais */}
@@ -154,6 +209,13 @@ export function TutorialPage() {
           </div>
         </section>
       </main>
+
+      <OnboardingModal
+        open={onboardingOpen}
+        onClose={() => setOnboardingOpen(false)}
+        onPlayBots={() => void handleQuickBots()}
+        playBotsLoading={startingBots}
+      />
     </div>
   );
 }

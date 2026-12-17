@@ -220,6 +220,24 @@ export function ArrowLeftIcon({ size = 18, ...props }: IconProps) {
   );
 }
 
+export function ArrowRightIcon({ size = 18, ...props }: IconProps) {
+  return (
+    <svg {...base(size)} {...props}>
+      <path d="M5 12h14M13 6l6 6-6 6" />
+    </svg>
+  );
+}
+
+export function HelpIcon({ size = 18, ...props }: IconProps) {
+  return (
+    <svg {...base(size)} {...props}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M9.5 9.2a2.5 2.5 0 0 1 4.8.9c0 1.6-2.3 2.1-2.3 3.4" />
+      <path d="M12 17h.01" />
+    </svg>
+  );
+}
+
 export function RefreshIcon({ size = 18, ...props }: IconProps) {
   return (
     <svg {...base(size)} {...props}>

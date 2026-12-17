@@ -10,6 +10,7 @@ import { AvatarBadge } from '../../components/AvatarAndCard.js';
 import {
   BookIcon,
   BotIcon,
+  HelpIcon,
   LockIcon,
   PlusIcon,
   RefreshIcon,
@@ -18,6 +19,7 @@ import {
   TrophyIcon,
   UsersIcon,
 } from '../../components/Icons.js';
+import { OnboardingModal } from '../onboarding/OnboardingModal.js';
 import { emitWithAck } from '../../services/socket.js';
 import { fetchPublicRooms } from '../../services/api.js';
 import { useSettingsStore } from '../../stores/useSettingsStore.js';
@@ -33,12 +35,14 @@ export function HomePage() {
   const setNickname = useSettingsStore((s) => s.setNickname);
   const setAvatar = useSettingsStore((s) => s.setAvatar);
   const reducedMotion = useSettingsStore((s) => s.reducedMotion);
+  const onboardingCompleted = useSettingsStore((s) => s.onboardingCompleted);
   const deviceToken = useSessionStore((s) => s.deviceToken);
   const pushToast = useToastStore((s) => s.pushToast);
 
   const [createOpen, setCreateOpen] = useState(false);
   const [joinOpen, setJoinOpen] = useState(Boolean(inviteCode));
   const [browseOpen, setBrowseOpen] = useState(false);
+  const [onboardingOpen, setOnboardingOpen] = useState(() => !onboardingCompleted && !inviteCode);
 
   // Create form
   const [isPrivate, setIsPrivate] = useState(false);
@@ -259,6 +263,14 @@ export function HomePage() {
 
             {/* Atalhos Secundários */}
             <div className="mt-5 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => setOnboardingOpen(true)}
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[#E3B45A]/70 bg-[#2C180E]/92 px-4 py-2 font-ui text-sm font-medium text-[#F4D382] shadow transition-colors hover:border-[#F8DF96] hover:bg-[#3A2013]"
+              >
+                <HelpIcon size={16} />
+                Guia rápido
+              </button>
               <Link
                 to="/como-jogar"
                 className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[#C6923D]/55 bg-[#1D100A]/88 px-4 py-2 font-ui text-sm text-[#F3E2BC] shadow transition-colors hover:border-[#F4D382] hover:text-[#F4D382]"
@@ -606,6 +618,14 @@ export function HomePage() {
           )}
         </div>
       </TavernModal>
+
+      {/* Modal: Onboarding interativo (primeira visita ou reaberto via Guia rápido) */}
+      <OnboardingModal
+        open={onboardingOpen}
+        onClose={() => setOnboardingOpen(false)}
+        onPlayBots={() => void handleQuickBots()}
+        playBotsLoading={busyAction === 'quick-bots'}
+      />
     </div>
   );
 }

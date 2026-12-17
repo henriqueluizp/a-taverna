@@ -15,6 +15,7 @@ interface SettingsState extends PersistedSettings {
   setSfxMuted: (muted: boolean) => void;
   setAmbientMuted: (muted: boolean) => void;
   setReducedMotion: (reduced: boolean) => void;
+  setOnboardingCompleted: (completed: boolean) => void;
 }
 
 function persist(next: PersistedSettings) {
@@ -64,5 +65,9 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   setReducedMotion(reducedMotion) {
     set({ reducedMotion });
     persist({ ...get(), reducedMotion });
+  },
+  setOnboardingCompleted(onboardingCompleted) {
+    set({ onboardingCompleted });
+    persist({ ...get(), onboardingCompleted });
   },
 }));

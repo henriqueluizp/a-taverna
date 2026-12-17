@@ -47,6 +47,12 @@ test.describe('Multiplayer real (múltiplos BrowserContext), privacidade, rankin
   }) => {
     const contextA = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     const contextB = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    await contextA.addInitScript(() => {
+      localStorage.setItem('taverna:settings', JSON.stringify({ onboardingCompleted: true }));
+    });
+    await contextB.addInitScript(() => {
+      localStorage.setItem('taverna:settings', JSON.stringify({ onboardingCompleted: true }));
+    });
     const pageA = await contextA.newPage();
     const pageB = await contextB.newPage();
 
@@ -296,6 +302,9 @@ test.describe('Multiplayer real (múltiplos BrowserContext), privacidade, rankin
       isMobile: true,
       hasTouch: true,
     });
+    await context.addInitScript(() => {
+      localStorage.setItem('taverna:settings', JSON.stringify({ onboardingCompleted: true }));
+    });
     const page = await context.newPage();
     const errors = attachErrorCollector(page);
 
@@ -307,6 +316,16 @@ test.describe('Multiplayer real (múltiplos BrowserContext), privacidade, rankin
         () => document.documentElement.scrollWidth - window.innerWidth,
       );
       expect(homeOverflow).toBeLessThanOrEqual(2);
+
+      // Valida Onboarding no mobile (390x844) sem overflow horizontal
+      await page.getByRole('button', { name: /Guia rápido/i }).click();
+      await expect(page.locator('[role="dialog"]')).toBeVisible();
+      const onboardingOverflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      );
+      expect(onboardingOverflow).toBeLessThanOrEqual(2);
+      await page.getByRole('button', { name: /Pular tutorial/i }).click();
+      await expect(page.locator('[role="dialog"]')).toHaveCount(0);
 
       // Jogar contra bots -> Lobby mobile
       await page.locator('#home-nickname').fill('MobileHero');

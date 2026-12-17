@@ -30,9 +30,55 @@ test.describe('Navegação, Configurações, Tutorial, Ranking e Partida Solo co
     const errors = attachErrorCollector(page);
     await page.setViewportSize({ width: 1280, height: 800 });
 
-    // 1. Menu principal
+    // 1. Primeira visita ao Menu principal: Onboarding abre automaticamente
     await page.goto('/');
+    const onboardingDialog = page.locator('[role="dialog"]');
+    await expect(onboardingDialog).toBeVisible();
+    await expect(onboardingDialog.getByText('Passo 1 de 6')).toBeVisible();
+    await expect(onboardingDialog.getByRole('heading', { name: 'Bem-vindo à Taverna' })).toBeVisible();
+    await page.waitForTimeout(300);
+    await page.screenshot({
+      path: path.join(SCREENSHOT_DIR, '07-onboarding.png'),
+      fullPage: false,
+    });
+
+    // Navega pelas 6 etapas (botão Próximo e teclado ArrowRight)
+    await onboardingDialog.getByRole('button', { name: /Próximo/i }).click();
+    await expect(onboardingDialog.getByText('Passo 2 de 6')).toBeVisible();
+    await expect(onboardingDialog.getByRole('heading', { name: /Cartas = Suas Vidas/i })).toBeVisible();
+
+    await page.keyboard.press('ArrowRight');
+    await expect(onboardingDialog.getByText('Passo 3 de 6')).toBeVisible();
+    await expect(onboardingDialog.getByRole('heading', { name: /Ações Básicas/i })).toBeVisible();
+
+    await onboardingDialog.getByRole('button', { name: /Próximo/i }).click();
+    await expect(onboardingDialog.getByText('Passo 4 de 6')).toBeVisible();
+    await expect(onboardingDialog.getByRole('heading', { name: /Blefe, Desafio e Bloqueio/i })).toBeVisible();
+
+    await onboardingDialog.getByRole('button', { name: /Próximo/i }).click();
+    await expect(onboardingDialog.getByText('Passo 5 de 6')).toBeVisible();
+    await expect(onboardingDialog.getByRole('heading', { name: /Os 8 Personagens/i })).toBeVisible();
+
+    await onboardingDialog.getByRole('button', { name: /Próximo/i }).click();
+    await expect(onboardingDialog.getByText('Passo 6 de 6')).toBeVisible();
+    await expect(onboardingDialog.getByRole('heading', { name: /Jogue Agora/i })).toBeVisible();
+
+    // Conclui o onboarding
+    await onboardingDialog.getByRole('button', { name: /Começar no Menu/i }).click();
+    await expect(onboardingDialog).toHaveCount(0);
+
+    // Recarrega e confirma que não reaparece automaticamente
+    await page.reload();
     await expect(page.getByRole('heading', { name: 'A Taverna' })).toBeVisible();
+    await expect(page.locator('[role="dialog"]')).toHaveCount(0);
+
+    // Confirma que o botão "Guia rápido" reabre o onboarding e Escape fecha
+    await page.getByRole('button', { name: /Guia rápido/i }).click();
+    await expect(onboardingDialog).toBeVisible();
+    await expect(onboardingDialog.getByText('Passo 1 de 6')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(onboardingDialog).toHaveCount(0);
+
     await expect(page.getByRole('button', { name: /Jogar contra bots/i })).toBeVisible();
     await expect(page.getByRole('button', { name: /Criar sala/i })).toBeVisible();
     await expect(page.getByRole('button', { name: /Entrar em sala/i })).toBeVisible();
@@ -100,6 +146,7 @@ test.describe('Navegação, Configurações, Tutorial, Ranking e Partida Solo co
     await startBtn.click();
     await expect(page).toHaveURL(/\/game\/[A-Z0-9]{6}$/);
     await expect(page.locator('canvas')).toBeVisible();
+    await expect(page.getByRole('button', { name: /Guia rápido de como jogar/i })).toBeVisible();
 
     // Aguarda mesa renderizar e captura screenshot da partida desktop
     await page.waitForTimeout(500);

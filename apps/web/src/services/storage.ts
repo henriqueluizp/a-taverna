@@ -61,6 +61,7 @@ export interface PersistedSettings {
   sfxMuted: boolean;
   ambientMuted: boolean;
   reducedMotion: boolean;
+  onboardingCompleted: boolean;
 }
 
 export const DEFAULT_SETTINGS: PersistedSettings = {
@@ -73,6 +74,7 @@ export const DEFAULT_SETTINGS: PersistedSettings = {
   sfxMuted: false,
   ambientMuted: false,
   reducedMotion: false,
+  onboardingCompleted: false,
 };
 
 export function loadPersistedSettings(): PersistedSettings {
@@ -112,6 +114,10 @@ export function loadPersistedSettings(): PersistedSettings {
         typeof parsed.reducedMotion === 'boolean'
           ? parsed.reducedMotion
           : DEFAULT_SETTINGS.reducedMotion,
+      onboardingCompleted:
+        typeof parsed.onboardingCompleted === 'boolean'
+          ? parsed.onboardingCompleted
+          : DEFAULT_SETTINGS.onboardingCompleted,
     };
   } catch {
     return DEFAULT_SETTINGS;

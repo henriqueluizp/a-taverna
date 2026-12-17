@@ -11,6 +11,7 @@ import {
   ArrowLeftIcon,
   ChatIcon,
   EyeIcon,
+  HelpIcon,
   HistoryIcon,
   HourglassIcon,
   SettingsIcon,
@@ -19,6 +20,7 @@ import {
   VolumeIcon,
   VolumeMuteIcon,
 } from '../../components/Icons.js';
+import { OnboardingModal } from '../onboarding/OnboardingModal.js';
 import { emitWithAck } from '../../services/socket.js';
 import { generateActionId } from '../../services/storage.js';
 import { useGameStore } from '../../stores/useGameStore.js';
@@ -281,6 +283,7 @@ export function GamePage() {
   const [inspectCard, setInspectCard] = useState<CharacterId | null>(null);
   const [drawerTab, setDrawerTab] = useState<'chat' | 'historico' | null>(null);
   const [quickSettingsOpen, setQuickSettingsOpen] = useState(false);
+  const [onboardingOpen, setOnboardingOpen] = useState(false);
   const [selfAvatarFailed, setSelfAvatarFailed] = useState(false);
 
   const allMuted = musicMuted && sfxMuted && ambientMuted;
@@ -506,8 +509,18 @@ export function GamePage() {
         </div>
       </div>
 
-      {/* Canto Superior Direito: Botões quadrados ornamentados Áudio e Configurações */}
+      {/* Canto Superior Direito: Botões quadrados ornamentados Ajuda, Áudio e Configurações */}
       <div className="absolute right-2.5 top-2.5 sm:right-4 sm:top-3 z-30 flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setOnboardingOpen(true)}
+          aria-label="Guia rápido de como jogar"
+          title="Guia rápido"
+          className="tavern-icon-btn flex h-11 w-11 items-center justify-center rounded-xl"
+        >
+          <HelpIcon size={20} />
+        </button>
+
         <button
           type="button"
           onClick={toggleAllAudio}
@@ -917,6 +930,12 @@ export function GamePage() {
       />
 
       <EventBannerModal eventBanner={eventBanner} onClose={() => setEventBanner(null)} />
+
+      <OnboardingModal
+        open={onboardingOpen}
+        onClose={() => setOnboardingOpen(false)}
+        inGame
+      />
 
       {finishedSummary && (
         <MatchSummaryOverlay
