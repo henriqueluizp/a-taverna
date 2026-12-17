@@ -9,7 +9,12 @@
   - Criação dos esqueletos compiláveis de `@taverna/game-engine`, `@taverna/bot-engine`, `@taverna/server` e `@taverna/web`.
   - Documentação inicial completa em `docs/` incluindo `DECISIONS.md`.
   - Validação limpa de `pnpm install`, `pnpm typecheck`, `pnpm lint` e `pnpm build`.
-- [ ] **Fase 2 — Motor de jogo**
+- [x] **Fase 2 — Motor de jogo** *(concluída)*
+  - Implementação completa e independente de UI/rede/DB em `@taverna/game-engine` (`rng.ts`, `deck.ts`, `rules.ts`, `events.ts`, `types.ts`, `engine.ts`, `index.ts`).
+  - Baralho dinâmico com conservação verificável (`assertInvariants()`), RNG criptográfico (`node:crypto`) e PRNG determinístico (`createSeededRng`).
+  - Todas as 5 ações básicas, 8 habilidades originais, máquina de estados explícita (blefes, desafios, bloqueios, desafio de bloqueio, proteção do Guardião, escolhas pendentes, idempotência por `actionId`, `stateVersion` e `handleTimeout`).
+  - Sistema de Suspeita (0–100), os 7 eventos aleatórios da taverna (a cada 3 rodadas completas), projeções estritas (`getPublicState`, `getPrivateState`, `getBotObservation`) e estatísticas de partida.
+  - 31 testes unitários em Vitest cobrindo todas as mecânicas, edge cases e partidas completas determinísticas.
 - [ ] **Fase 3 — Bots**
 - [ ] **Fase 4 — Multiplayer**
 - [ ] **Fase 5 — Interface**

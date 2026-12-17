@@ -43,6 +43,12 @@ Este documento registra decisões arquiteturais e resoluções autônomas de reg
   - Caso o limite máximo de duração (`maxDurationMinutes`) seja atingido, a partida encerra ao final do turno atual.
   - Critérios de desempate para vencedor: (1) maior número de influências ativas; (2) maior quantidade de moedas; (3) menor suspeita; (4) sorteio determinístico via PRNG do motor.
 
+### D-07: Escolhas pendentes com única opção (`lose_influence` e `illusionist_swap`)
+- **Resolução**:
+  - Adicionado `kind: 'illusionist_swap'` em `PrivateGameState.pendingChoice` (`@taverna/shared` e `@taverna/protocol`) para que o Ilusionista (Silas) escolha qual carta ativa sua trocar quando possuir 2 ou mais cartas ativas.
+  - Quando um jogador possui apenas 1 carta ativa e precisa perder influência (`lose_influence`) ou trocar com o Ilusionista (`illusionist_swap`), a única carta ativa é resolvida automaticamente sem abrir fase ociosa de `choose_card`, mantendo fluidez e evitando cliques desnecessários (inclusive garantindo eliminação imediata em edge cases de desafio).
+  - Durante `alchemist_return`, `getPrivateState(actor).hand` inclui temporariamente as cartas compradas do baralho para que o jogador/bot visualize todas as opções antes de devolver a mesma quantidade ao baralho; `getPublicState()` mantém `influence` inalterado.
+
 ## Decisões Técnicas
 
 ### T-01: Bundling de `@taverna/server` com `tsup`

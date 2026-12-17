@@ -148,9 +148,9 @@ export interface PrivateGameState {
   hand: CardView[];
   /** Cartas vistas legitimamente por Comprar informação / Oráculo. */
   knowledge: { about: PlayerId; character: CharacterId; at: number }[];
-  /** Escolha pendente (Alquimista, perda de influência). */
+  /** Escolha pendente (perda de influência, Alquimista ou Ilusionista). */
   pendingChoice: null | {
-    kind: 'lose_influence' | 'alchemist_return';
+    kind: 'lose_influence' | 'alchemist_return' | 'illusionist_swap';
     options: CardId[];
     mustPick: number;
   };

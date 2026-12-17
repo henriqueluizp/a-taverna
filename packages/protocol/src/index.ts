@@ -212,7 +212,7 @@ export const PrivateGameStateSchema = z.object({
   ),
   pendingChoice: z
     .object({
-      kind: z.enum(['lose_influence', 'alchemist_return']),
+      kind: z.enum(['lose_influence', 'alchemist_return', 'illusionist_swap']),
       options: z.array(z.string()),
       mustPick: z.number().int().positive(),
     })
