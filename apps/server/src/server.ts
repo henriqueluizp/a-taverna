@@ -204,11 +204,15 @@ export async function createTavernaServer(
 
       const network = getNetworkSummary(boundPort, hostIp);
       const stats = getStats();
+      const isDevEntry = Boolean(process.argv[1]?.endsWith('.ts'));
+      const vitePort = Number(process.env.VITE_PORT ?? 5173);
       const banner = formatStartupBanner({
         port: boundPort,
         hostIp,
         activeRooms: stats.activeRooms,
         connectedPlayers: stats.connectedPlayers,
+        devFrontendPort:
+          isDevEntry && Number.isFinite(vitePort) && vitePort > 0 ? vitePort : undefined,
       });
 
       return {

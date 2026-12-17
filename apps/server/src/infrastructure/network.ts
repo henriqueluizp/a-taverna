@@ -75,6 +75,7 @@ export interface StartupBannerOptions {
   hostIp?: string;
   activeRooms: number;
   connectedPlayers: number;
+  devFrontendPort?: number;
 }
 
 export function formatStartupBanner(options: StartupBannerOptions): string {
@@ -84,6 +85,10 @@ export function formatStartupBanner(options: StartupBannerOptions): string {
     '',
     `Local:      http://localhost:${summary.port}`,
   ];
+
+  if (options.devFrontendPort) {
+    lines.push(`Jogo (dev): http://localhost:${options.devFrontendPort}`);
+  }
 
   if (summary.interfaces.length === 0) {
     lines.push('Rede local: (nenhuma interface IPv4 externa detectada)');

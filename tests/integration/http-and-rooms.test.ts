@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createTestHarness, waitUntil, type TestHarness } from './helpers.js';
 
@@ -202,5 +205,68 @@ describe('Integração: Endpoints REST, Salas, Permissões e Segurança', () => 
       host.emitAck('room:list', {}),
     ]);
     expect(results.some((r) => !r.ok && r.code === 'RATE_LIMITED')).toBe(true);
+  });
+
+  it('serve index.html em GET / e rotas SPA quando staticDir existe e mantém 404 em /api/*', async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'taverna-static-'));
+    try {
+      const html = '<!doctype html><html><body><div id="root">A Taverna</div></body></html>';
+      fs.writeFileSync(path.join(tmpDir, 'index.html'), html, 'utf8');
+      fs.mkdirSync(path.join(tmpDir, 'assets'), { recursive: true });
+      fs.writeFileSync(path.join(tmpDir, 'assets', 'app.js'), 'console.log("taverna");', 'utf8');
+
+      harness = await createTestHarness({ staticDir: tmpDir });
+
+      const rootRes = await fetch(`${harness.baseUrl}/`);
+      expect(rootRes.status).toBe(200);
+      expect(rootRes.headers.get('content-type')).toContain('text/html');
+      expect(await rootRes.text()).toContain('A Taverna');
+
+      for (const spaPath of ['/como-jogar', '/ranking', '/sala/ABC123']) {
+        const spaRes = await fetch(`${harness.baseUrl}${spaPath}`);
+        expect(spaRes.status).toBe(200);
+        expect(spaRes.headers.get('content-type')).toContain('text/html');
+        expect(await spaRes.text()).toContain('A Taverna');
+      }
+
+      const assetRes = await fetch(`${harness.baseUrl}/assets/app.js`);
+      expect(assetRes.status).toBe(200);
+      expect(await assetRes.text()).toContain('taverna');
+
+      const missingApiRes = await fetch(`${harness.baseUrl}/api/inexistente`);
+      expect(missingApiRes.status).toBe(404);
+      const missingApiBody = (await missingApiRes.json()) as { code: string };
+      expect(missingApiBody.code).toBe('NOT_FOUND');
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it('resolve automaticamente apps/web/dist mesmo quando process.cwd() é apps/server', async () => {
+    const originalCwd = process.cwd();
+    const serverDir = path.resolve(originalCwd, 'apps/server');
+    const webDistIndex = path.resolve(originalCwd, 'apps/web/dist/index.html');
+    if (!fs.existsSync(webDistIndex)) {
+      return;
+    }
+
+    process.chdir(serverDir);
+    try {
+      harness = await createTestHarness({ staticDir: undefined });
+
+      const rootRes = await fetch(`${harness.baseUrl}/`);
+      expect(rootRes.status).toBe(200);
+      expect(rootRes.headers.get('content-type')).toContain('text/html');
+      expect((await rootRes.text()).toLowerCase()).toContain('<!doctype html>');
+
+      const spaRes = await fetch(`${harness.baseUrl}/como-jogar`);
+      expect(spaRes.status).toBe(200);
+      expect((await spaRes.text()).toLowerCase()).toContain('<!doctype html>');
+
+      const missingApiRes = await fetch(`${harness.baseUrl}/api/inexistente`);
+      expect(missingApiRes.status).toBe(404);
+    } finally {
+      process.chdir(originalCwd);
+    }
   });
 });
