@@ -1,68 +1,56 @@
-import os from 'node:os';
-import Fastify from 'fastify';
-import cors from '@fastify/cors';
-import { Server as SocketIOServer } from 'socket.io';
-import pino from 'pino';
-import { PROTOCOL_VERSION } from '@taverna/protocol';
+import { createTavernaServer } from './server.js';
 
-const logger = pino({
-  level: process.env.LOG_LEVEL ?? 'info',
-});
+export { createTavernaServer, type TavernaServerInstance, type TavernaServerOptions } from './server.js';
+export {
+  detectLanInterfaces,
+  formatStartupBanner,
+  getNetworkSummary,
+  type NetworkInterfaceInfo,
+  type NetworkSummary,
+} from './infrastructure/network.js';
+export { generateQrCodeDataUrl, generateQrCodeSvg, validateQrTargetUrl } from './infrastructure/qrcode.js';
+export { RoomManager, createDefaultRoomSettings, type RoomRecord, type SettingsPatch } from './rooms/roomManager.js';
+export {
+  InMemorySessionStore,
+  SessionManager,
+  type AuthenticatedSession,
+  type SessionRecord,
+  type SessionRepository,
+} from './sessions/sessionManager.js';
+export { MatchController, type MatchControllerOptions, type MatchEmitter } from './matches/matchController.js';
+export type { MatchPersistenceHooks } from './matches/types.js';
+export {
+  generateId,
+  generateSecureToken,
+  hashRoomPassword,
+  hashToken,
+  verifyRoomPassword,
+} from './security/crypto.js';
+export { ChatCooldownLimiter, SlidingWindowRateLimiter } from './security/rateLimiter.js';
+export { sanitizeAvatar, sanitizeChatText, sanitizeNickname } from './security/sanitize.js';
 
-export function getLanAddresses(): string[] {
-  const interfaces = os.networkInterfaces();
-  const addresses: string[] = [];
-  for (const entries of Object.values(interfaces)) {
-    if (!entries) continue;
-    for (const info of entries) {
-      if (info.family === 'IPv4' && !info.internal) {
-        addresses.push(info.address);
-      }
-    }
-  }
-  return addresses;
+async function main(): Promise<void> {
+  const server = await createTavernaServer();
+  const started = await server.start();
+
+  // Exibe banner de rede local no terminal
+  console.log(`\n${started.banner}\n`);
+
+  const shutdown = async (signal: string) => {
+    server.logger.info({ signal }, 'Encerrando servidor A Taverna...');
+    await server.stop();
+    process.exit(0);
+  };
+
+  process.on('SIGINT', () => void shutdown('SIGINT'));
+  process.on('SIGTERM', () => void shutdown('SIGTERM'));
 }
 
-export async function createServer() {
-  const app = Fastify({ logger: false });
-  const allowedOrigins = process.env.ALLOWED_ORIGINS
-    ? process.env.ALLOWED_ORIGINS.split(',').map((s) => s.trim()).filter(Boolean)
-    : true;
-
-  await app.register(cors, { origin: allowedOrigins });
-
-  app.get('/api/health', async () => ({
-    status: 'ok',
-    service: 'a-taverna',
-    protocolVersion: PROTOCOL_VERSION,
-  }));
-
-  const io = new SocketIOServer(app.server, {
-    cors: { origin: allowedOrigins },
-  });
-
-  io.on('connection', (socket) => {
-    logger.info({ socketId: socket.id }, 'Cliente conectado (esqueleto Fase 1)');
-  });
-
-  return { app, io };
-}
-
-async function main() {
-  const host = process.env.HOST ?? '0.0.0.0';
-  const port = Number(process.env.PORT ?? 3000);
-  const { app } = await createServer();
-
-  await app.listen({ host, port });
-
-  const lan = getLanAddresses();
-  logger.info({ host, port, lan }, 'A TAVERNA — SERVIDOR ONLINE');
-}
-
-const isDirectRun = process.argv[1]?.endsWith('index.ts') || process.argv[1]?.endsWith('index.js');
+const isDirectRun =
+  process.argv[1]?.endsWith('index.ts') || process.argv[1]?.endsWith('index.js');
 if (isDirectRun) {
   main().catch((err) => {
-    logger.error({ err }, 'Falha ao iniciar servidor');
+    console.error('Falha ao iniciar servidor A Taverna:', err);
     process.exit(1);
   });
 }
