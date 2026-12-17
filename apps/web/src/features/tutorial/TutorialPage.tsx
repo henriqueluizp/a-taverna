@@ -69,8 +69,15 @@ export function TutorialPage() {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to="/tutorial-jogavel"
+              className="tavern-ornate-btn inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-gradient-to-b from-[#6B3B18] via-[#4A2610] to-[#2C1509] px-4 py-2 font-ui text-sm font-semibold text-[#FFF4DC] hover:brightness-110"
+            >
+              <SparkleIcon size={16} className="text-[#F4D382]" />
+              Iniciar partida guiada
+            </Link>
             <TavernButton
-              variant="primary"
+              variant="secondary"
               size="md"
               icon={<HelpIcon size={16} />}
               onClick={() => setOnboardingOpen(true)}

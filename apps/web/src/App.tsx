@@ -4,6 +4,7 @@ import { HomePage } from './features/home/HomePage.js';
 import { LobbyPage } from './features/lobby/LobbyPage.js';
 import { GamePage } from './features/game/GamePage.js';
 import { TutorialPage } from './features/tutorial/TutorialPage.js';
+import { PlayableOnboardingPage } from './features/onboarding/PlayableOnboardingPage.js';
 import { RankingPage } from './features/ranking/RankingPage.js';
 import { SettingsPage } from './features/settings/SettingsPage.js';
 import { ConnectionBanner } from './components/ConnectionBanner.js';
@@ -63,6 +64,7 @@ export function App() {
         <Route path="/lobby/:code" element={<LobbyPage />} />
         <Route path="/game/:code" element={<GamePage />} />
         <Route path="/como-jogar" element={<TutorialPage />} />
+        <Route path="/tutorial-jogavel" element={<PlayableOnboardingPage />} />
         <Route path="/ranking" element={<RankingPage />} />
         <Route path="/configuracoes" element={<SettingsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />

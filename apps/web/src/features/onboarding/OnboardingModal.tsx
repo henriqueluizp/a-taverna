@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router';
 import { AnimatePresence, motion } from 'motion/react';
 import { CHARACTERS } from '@taverna/game-content';
 import { GAME_CONFIG } from '@taverna/config';
@@ -150,6 +151,7 @@ export function OnboardingModal({
   inGame = false,
   playBotsLoading = false,
 }: OnboardingModalProps) {
+  const navigate = useNavigate();
   const [step, setStep] = useState(0);
   const reducedMotion = useSettingsStore((s) => s.reducedMotion);
   const setOnboardingCompleted = useSettingsStore((s) => s.setOnboardingCompleted);
@@ -170,6 +172,11 @@ export function OnboardingModal({
     setOnboardingCompleted(true);
     onClose();
   }, [onClose, setOnboardingCompleted]);
+
+  const handleStartPlayableTutorial = useCallback(() => {
+    onClose();
+    void navigate('/tutorial-jogavel');
+  }, [navigate, onClose]);
 
   const handlePlayBots = useCallback(() => {
     setOnboardingCompleted(true);
@@ -331,6 +338,26 @@ export function OnboardingModal({
                       Ficha de sorte única
                     </p>
                   </div>
+                </div>
+
+                <div className="flex flex-col items-center justify-between gap-2.5 rounded-xl border border-[#F4D382]/65 bg-gradient-to-r from-[#361E11]/95 via-[#28150C]/95 to-[#361E11]/95 px-4 py-3 sm:flex-row">
+                  <div className="text-center sm:text-left">
+                    <div className="font-display text-sm font-bold text-[#FFF4DC]">
+                      Prefere aprender na prática?
+                    </div>
+                    <p className="text-xs text-[#F3E2BC]/85">
+                      Jogue uma partida guiada contra Boris e Morgana com dicas passo a passo.
+                    </p>
+                  </div>
+                  <TavernButton
+                    variant="primary"
+                    size="sm"
+                    icon={<SparkleIcon size={15} />}
+                    onClick={handleStartPlayableTutorial}
+                    className="shrink-0"
+                  >
+                    Aprender jogando (Partida guiada)
+                  </TavernButton>
                 </div>
               </div>
             )}

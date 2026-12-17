@@ -263,6 +263,13 @@ export function HomePage() {
 
             {/* Atalhos Secundários */}
             <div className="mt-5 flex flex-wrap gap-2">
+              <Link
+                to="/tutorial-jogavel"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[#F4D382]/85 bg-gradient-to-b from-[#4B2915] to-[#2B150B] px-4 py-2 font-ui text-sm font-semibold text-[#FFF4DC] shadow transition-colors hover:border-[#FFF0B8] hover:brightness-110"
+              >
+                <SparkleIcon size={16} className="text-[#F4D382]" />
+                Partida guiada
+              </Link>
               <button
                 type="button"
                 onClick={() => setOnboardingOpen(true)}
