@@ -1,0 +1,12 @@
+@import "tailwindcss";
+
+:root {
+  --bg-dark: #17110F;
+  --wood-dark: #38251B;
+  --wood-light: #805031;
+  --gold: #E8B85C;
+  --parchment: #EAD7AD;
+  --wine-red: #873C42;
+  --moss-green: #526A49;
+  --arcane-blue: #517BA3;
+}
