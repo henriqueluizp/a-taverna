@@ -1,10 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { AnimatePresence, motion } from 'motion/react';
 import { TAVERN_EVENTS } from '@taverna/game-content';
 import type { ActionType, BlockType, CharacterId, PlayerId, PublicPlayer } from '@taverna/shared';
 import { TavernTableCanvas } from '../../rendering/TavernTableCanvas.js';
 import { AVATAR_META, CharacterCard } from '../../components/AvatarAndCard.js';
+import { AnimatedStatValue } from '../../components/AnimatedStatValue.js';
 import { TavernButton, TavernDivider } from '../../components/TavernButton.js';
 import { TavernModal } from '../../components/TavernModal.js';
 import {
@@ -30,6 +31,7 @@ import { useSettingsStore } from '../../stores/useSettingsStore.js';
 import { useChatStore } from '../../stores/useChatStore.js';
 import { useToastStore } from '../../stores/useToastStore.js';
 import { useTableFxStore } from '../../animations/tableAnimations.js';
+import { useTableShake } from '../../animations/useTableShake.js';
 import { useCountdown } from '../../hooks/useCountdown.js';
 import { ActionBar } from './ActionBar.js';
 import { ReactionBar } from './ReactionBar.js';
@@ -50,6 +52,7 @@ function OpponentSeat({
   countdownSeconds,
   isUrgent,
   selectable,
+  reducedMotion,
   onSelect,
 }: {
   player: PublicPlayer;
@@ -59,6 +62,7 @@ function OpponentSeat({
   countdownSeconds: number | null;
   isUrgent: boolean;
   selectable: boolean;
+  reducedMotion: boolean;
   onSelect?: () => void;
 }) {
   const [imgFailed, setImgFailed] = useState(false);
@@ -81,6 +85,7 @@ function OpponentSeat({
 
   const content = (
     <div
+      data-seat-anchor={player.id}
       className={`group relative flex flex-col items-center transition-transform duration-200 ${
         player.eliminated ? 'opacity-50 grayscale-[70%]' : ''
       } ${selectable ? 'cursor-pointer hover:-translate-y-1' : ''}`}
@@ -170,7 +175,7 @@ function OpponentSeat({
             className="pixel-art h-3.5 w-3.5 sm:h-4 sm:w-4 object-contain"
             draggable={false}
           />
-          {player.coins}
+          <AnimatedStatValue value={player.coins} toneMode="coins" reducedMotion={reducedMotion} />
         </span>
       </div>
 
@@ -184,7 +189,12 @@ function OpponentSeat({
           )}
           {player.suspicion >= 40 && (
             <span className="rounded border border-[#D48A44]/55 bg-[#2A140C]/90 px-1 text-[#F4C27A] tabular-nums">
-              Susp. {player.suspicion}
+              <AnimatedStatValue
+                value={player.suspicion}
+                prefix="Susp. "
+                toneMode="suspicion"
+                reducedMotion={reducedMotion}
+              />
             </span>
           )}
         </div>
@@ -210,7 +220,7 @@ function OpponentSeat({
         {revealedCards.map((charId, idx) => (
           <div
             key={`rev-${charId}-${idx}`}
-            className={`relative overflow-hidden rounded-[4px] border border-[#8E353C] bg-[#1A0C0B] opacity-75 grayscale-[55%] ${miniCardSize}`}
+            className={`tavern-card-revealed-flip relative overflow-hidden rounded-[4px] border border-[#8E353C] bg-[#1A0C0B] opacity-75 grayscale-[55%] ${miniCardSize}`}
             title={`Carta revelada: ${charId}`}
           >
             <img
@@ -259,6 +269,7 @@ export function GamePage() {
   const selfId = useSessionStore((s) => s.playerId);
 
   const reducedMotion = useSettingsStore((s) => s.reducedMotion);
+  const tableShakeClass = useTableShake(reducedMotion);
   const setReducedMotion = useSettingsStore((s) => s.setReducedMotion);
   const musicVolume = useSettingsStore((s) => s.musicVolume);
   const sfxVolume = useSettingsStore((s) => s.sfxVolume);
@@ -287,6 +298,12 @@ export function GamePage() {
   const [selfAvatarFailed, setSelfAvatarFailed] = useState(false);
 
   const allMuted = musicMuted && sfxMuted && ambientMuted;
+
+  useEffect(() => {
+    return () => {
+      useTableFxStore.getState().clearFx();
+    };
+  }, []);
 
   const toggleAllAudio = () => {
     const next = !allMuted;
@@ -452,7 +469,9 @@ export function GamePage() {
   const handCards = privateState?.hand ?? [];
 
   return (
-    <div className="tavern-scene-bg relative flex min-h-screen flex-col justify-between overflow-x-hidden lg:h-screen lg:max-h-screen lg:overflow-hidden">
+    <div
+      className={`tavern-scene-bg relative flex min-h-screen flex-col justify-between overflow-x-hidden lg:h-screen lg:max-h-screen lg:overflow-hidden ${tableShakeClass}`}
+    >
       {/* Vinheta sutil nas extremidades para realçar HUD sem esconder a taverna */}
       <div
         className="pointer-events-none absolute inset-0 z-0 bg-[radial-gradient(ellipse_at_center,transparent_45%,rgba(12,6,4,0.48)_100%)]"
@@ -564,6 +583,7 @@ export function GamePage() {
                 countdownSeconds={isTurn && activeDeadline ? remainingSeconds : null}
                 isUrgent={isUrgent}
                 selectable={selectable}
+                reducedMotion={reducedMotion}
                 onSelect={() => {
                   if (pendingActionType) {
                     void executeAction(pendingActionType, opp.id);
@@ -576,7 +596,10 @@ export function GamePage() {
       </section>
 
       {/* Centro da Mesa: Foco Dramático da Jogada */}
-      <main className="relative z-20 mx-auto flex w-full max-w-4xl flex-1 flex-col items-center justify-center px-3 py-3 sm:py-2">
+      <main
+        data-seat-anchor="center"
+        className="relative z-20 mx-auto flex w-full max-w-4xl flex-1 flex-col items-center justify-center px-3 py-3 sm:py-2"
+      >
         {/* Banner discreto de acontecimento recente */}
         <AnimatePresence mode="wait">
           {recentBanner && (
@@ -641,7 +664,14 @@ export function GamePage() {
               />
             </motion.div>
           ) : (
-            <div className="flex flex-col items-center text-center">
+            <motion.div
+              key={`turn-idle-${publicState.turnPlayer}-${selfPlayer?.eliminated ? 'elim' : 'alive'}`}
+              initial={reducedMotion ? false : { opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={reducedMotion ? undefined : { opacity: 0, y: -4 }}
+              transition={{ duration: reducedMotion ? 0 : 0.2, ease: 'easeOut' }}
+              className="flex flex-col items-center text-center"
+            >
               <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#FFF5DC] tavern-title-shadow">
                 {selfPlayer?.eliminated
                   ? 'Assistindo à mesa'
@@ -653,7 +683,7 @@ export function GamePage() {
                   ? 'Você foi eliminado e acompanha o desfecho da partida.'
                   : 'Aguardando a próxima jogada...'}
               </p>
-            </div>
+            </motion.div>
           )}
         </AnimatePresence>
       </main>
@@ -706,7 +736,11 @@ export function GamePage() {
                     className="pixel-art h-4 w-4 sm:h-5 sm:w-5 object-contain"
                     draggable={false}
                   />
-                  {selfPlayer.coins}
+                  <AnimatedStatValue
+                    value={selfPlayer.coins}
+                    toneMode="coins"
+                    reducedMotion={reducedMotion}
+                  />
                 </span>
 
                 <div className="flex items-center gap-2 text-[11px] text-[#F3E2BC]/80">
@@ -726,7 +760,12 @@ export function GamePage() {
                   </span>
 
                   <span title={`Nível de suspeita: ${selfPlayer.suspicion}/100`}>
-                    S:{selfPlayer.suspicion}
+                    <AnimatedStatValue
+                      value={selfPlayer.suspicion}
+                      prefix="S:"
+                      toneMode="suspicion"
+                      reducedMotion={reducedMotion}
+                    />
                   </span>
                 </div>
               </div>
@@ -752,6 +791,7 @@ export function GamePage() {
 
         {/* Centro Inferior: 3 Cartas Secretas em Leque (-5deg, 0deg, +5deg) */}
         <div
+          data-seat-anchor={selfPlayer?.id ?? 'self'}
           aria-label="Mão de cartas secretas"
           className="flex items-end justify-center gap-1 sm:gap-2 pb-0.5"
         >
@@ -761,12 +801,26 @@ export function GamePage() {
             const liftY = handCards.length === 3 && idx === 1 ? -6 : 0;
 
             return (
-              <div
+              <motion.div
                 key={card.id}
-                style={{
-                  transform: `rotate(${angle}deg) translateY(${liftY}px)`,
+                initial={
+                  reducedMotion
+                    ? false
+                    : { opacity: 0, y: 28, rotate: 0, scale: 0.9 }
+                }
+                animate={{
+                  opacity: 1,
+                  y: liftY,
+                  rotate: angle,
+                  scale: 1,
                 }}
-                className="transition-transform duration-200 hover:z-30 hover:scale-[1.03]"
+                transition={{
+                  duration: reducedMotion ? 0 : 0.34,
+                  delay: reducedMotion ? 0 : idx * 0.08,
+                  ease: 'easeOut',
+                }}
+                whileHover={reducedMotion || card.revealed ? undefined : { scale: 1.04, zIndex: 30 }}
+                className="relative"
               >
                 <CharacterCard
                   character={card.character}
@@ -776,7 +830,7 @@ export function GamePage() {
                     if (card.character) setInspectCard(card.character);
                   }}
                 />
-              </div>
+              </motion.div>
             );
           })}
         </div>

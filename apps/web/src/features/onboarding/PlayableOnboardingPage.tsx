@@ -8,6 +8,10 @@ import {
   CharacterCard,
   CharacterEmblem,
 } from '../../components/AvatarAndCard.js';
+import { AnimatedStatValue } from '../../components/AnimatedStatValue.js';
+import { TavernTableCanvas, type SeatRefItem } from '../../rendering/TavernTableCanvas.js';
+import { useTableFxStore } from '../../animations/tableAnimations.js';
+import { useTableShake } from '../../animations/useTableShake.js';
 import { TavernButton, TavernDivider } from '../../components/TavernButton.js';
 import { TavernModal } from '../../components/TavernModal.js';
 import {
@@ -43,15 +47,24 @@ import {
   type TutorialStepNumber,
 } from './playableOnboardingScript.js';
 
+const TUTORIAL_SELF_ID = 'tutorial_self';
+const TUTORIAL_SEATS: SeatRefItem[] = [
+  { id: TUTORIAL_SELF_ID, seat: 0 },
+  { id: 'bot_boris', seat: 1 },
+  { id: 'bot_morgana', seat: 2 },
+];
+
 function TutorialOpponentSeat({
   opponent,
   selectable,
   highlighted,
+  reducedMotion,
   onSelect,
 }: {
   opponent: TutorialOpponentState;
   selectable: boolean;
   highlighted: boolean;
+  reducedMotion: boolean;
   onSelect?: () => void;
 }) {
   const [imgFailed, setImgFailed] = useState(false);
@@ -64,6 +77,7 @@ function TutorialOpponentSeat({
 
   const content = (
     <div
+      data-seat-anchor={opponent.id}
       className={`group relative flex flex-col items-center transition-transform duration-200 ${
         opponent.eliminated ? 'opacity-50 grayscale-[70%]' : ''
       } ${selectable ? 'cursor-pointer hover:-translate-y-1' : ''}`}
@@ -143,7 +157,7 @@ function TutorialOpponentSeat({
             className="pixel-art h-3.5 w-3.5 sm:h-4 sm:w-4 object-contain"
             draggable={false}
           />
-          {opponent.coins}
+          <AnimatedStatValue value={opponent.coins} toneMode="coins" reducedMotion={reducedMotion} />
         </span>
       </div>
 
@@ -157,7 +171,12 @@ function TutorialOpponentSeat({
                 : 'border-[#C6923D]/45 bg-[#1B0F0A]/90 text-[#F3E2BC]/80'
             }`}
           >
-            Suspeita: {opponent.suspicion}
+            <AnimatedStatValue
+              value={opponent.suspicion}
+              prefix="Suspeita: "
+              toneMode="suspicion"
+              reducedMotion={reducedMotion}
+            />
           </span>
         </div>
       )}
@@ -184,7 +203,7 @@ function TutorialOpponentSeat({
         {opponent.revealedCards.map((charId, idx) => (
           <div
             key={`rev-${charId}-${idx}`}
-            className="relative h-9 w-6 sm:h-11 sm:w-8 overflow-hidden rounded-[4px] border border-[#8E353C] bg-[#1A0C0B] opacity-80 grayscale-[45%]"
+            className="tavern-card-revealed-flip relative h-9 w-6 sm:h-11 sm:w-8 overflow-hidden rounded-[4px] border border-[#8E353C] bg-[#1A0C0B] opacity-80 grayscale-[45%]"
             title={`Carta revelada: ${CHARACTERS[charId].title}`}
           >
             <img
@@ -222,6 +241,7 @@ export function PlayableOnboardingPage() {
   const nickname = useSettingsStore((s) => s.nickname) || 'Aventureiro';
   const avatar = useSettingsStore((s) => s.avatar) || 'aventureiro';
   const reducedMotion = useSettingsStore((s) => s.reducedMotion);
+  const tableShakeClass = useTableShake(reducedMotion);
   const musicMuted = useSettingsStore((s) => s.musicMuted);
   const sfxMuted = useSettingsStore((s) => s.sfxMuted);
   const ambientMuted = useSettingsStore((s) => s.ambientMuted);
@@ -257,10 +277,24 @@ export function PlayableOnboardingPage() {
     setAmbientMuted(next);
   };
 
+  // Distribuição inicial de cartas ao entrar no treino + limpeza total ao sair
+  useEffect(() => {
+    const fx = useTableFxStore.getState();
+    fx.clearFx();
+    const timer = window.setTimeout(() => {
+      useTableFxStore.getState().enqueueFx({ kind: 'deal' });
+    }, 180);
+    return () => {
+      window.clearTimeout(timer);
+      useTableFxStore.getState().clearFx();
+    };
+  }, []);
+
   // Marca onboardingCompleted = true ao atingir o Passo 8 (Vitória no Treino)
   useEffect(() => {
     if (step === 8) {
       setOnboardingCompleted(true);
+      useTableFxStore.getState().enqueueFx({ kind: 'victory', winner: TUTORIAL_SELF_ID });
       soundManager.playSfx('victory-fanfare');
     }
   }, [step, setOnboardingCompleted]);
@@ -280,14 +314,17 @@ export function PlayableOnboardingPage() {
 
   const handleActionClick = (actionType: ActionType) => {
     if (current.expectedAction !== actionType) return;
+    const fx = useTableFxStore.getState();
 
     if (actionType === 'trabalhar' && step === 2) {
+      fx.enqueueFx({ kind: 'coin_transfer', from: 'treasury', to: TUTORIAL_SELF_ID, amount: 1 });
       soundManager.playSfx('coin-drop');
       goToStep(3);
       return;
     }
 
     if (actionType === 'habilidade_mercador' && step === 3) {
+      fx.enqueueFx({ kind: 'coin_transfer', from: 'treasury', to: TUTORIAL_SELF_ID, amount: 3 });
       soundManager.playSfx('coin-drop');
       goToStep(4);
       return;
@@ -302,8 +339,10 @@ export function PlayableOnboardingPage() {
 
   const handleSelectTarget = (targetId: TutorialOpponentId) => {
     if (!selectingTargetFor || current.expectedTarget !== targetId) return;
+    const fx = useTableFxStore.getState();
 
     if (step === 6 && selectingTargetFor === 'habilidade_oraculo' && targetId === 'bot_morgana') {
+      fx.enqueueFx({ kind: 'card_swap', actor: TUTORIAL_SELF_ID, target: 'bot_morgana' });
       soundManager.playSfx('card-slide');
       setSelectingTargetFor(null);
       setOracleModalOpen(true);
@@ -311,6 +350,15 @@ export function PlayableOnboardingPage() {
     }
 
     if (step === 7 && selectingTargetFor === 'contratar_mercenario' && targetId === 'bot_boris') {
+      fx.enqueueFx({ kind: 'coin_transfer', from: TUTORIAL_SELF_ID, to: 'treasury', amount: 7 });
+      fx.enqueueFx({
+        kind: 'attack',
+        actor: TUTORIAL_SELF_ID,
+        target: 'bot_boris',
+        label: 'Contratar mercenário',
+      });
+      fx.enqueueFx({ kind: 'elimination', playerId: 'bot_boris' });
+      soundManager.playSfx('attack-strike');
       soundManager.playSfx('elimination');
       setSelectingTargetFor(null);
       goToStep(8);
@@ -326,14 +374,24 @@ export function PlayableOnboardingPage() {
 
   const handleReaction = (kind: 'challenge' | 'block' | 'pass') => {
     if (!current.reaction || current.reaction.expectedReaction !== kind) return;
+    const fx = useTableFxStore.getState();
 
     if (step === 4 && kind === 'block') {
+      fx.enqueueFx({ kind: 'block', blocker: TUTORIAL_SELF_ID, succeeded: true });
       soundManager.playSfx('block-shield');
       goToStep(5);
       return;
     }
 
     if (step === 5 && kind === 'challenge') {
+      fx.enqueueFx({
+        kind: 'challenge',
+        challenger: TUTORIAL_SELF_ID,
+        challenged: 'bot_boris',
+        truthful: false,
+      });
+      fx.enqueueFx({ kind: 'card_reveal', playerId: 'bot_boris', character: 'alquimista' });
+      fx.enqueueFx({ kind: 'coin_transfer', from: 'treasury', to: TUTORIAL_SELF_ID, amount: 1 });
       soundManager.playSfx('challenge-tension');
       goToStep(6);
     }
@@ -394,11 +452,20 @@ export function PlayableOnboardingPage() {
     actionTab !== 'basicas';
 
   return (
-    <div className="tavern-scene-bg relative flex min-h-screen flex-col justify-between overflow-x-hidden lg:h-screen lg:max-h-screen lg:overflow-hidden">
+    <div
+      className={`tavern-scene-bg relative flex min-h-screen flex-col justify-between overflow-x-hidden lg:h-screen lg:max-h-screen lg:overflow-hidden ${tableShakeClass}`}
+    >
       {/* Vinheta quente igual à GamePage */}
       <div
         className="pointer-events-none absolute inset-0 z-0 bg-[radial-gradient(ellipse_at_center,transparent_42%,rgba(12,6,4,0.56)_100%)]"
         aria-hidden="true"
+      />
+
+      {/* Camada PixiJS transparente para brasas e efeitos táteis no treino */}
+      <TavernTableCanvas
+        seats={TUTORIAL_SEATS}
+        selfId={TUTORIAL_SELF_ID}
+        reducedMotion={reducedMotion}
       />
 
       {/* Região acessível para leitores de tela */}
@@ -456,6 +523,7 @@ export function PlayableOnboardingPage() {
               opponent={opp}
               selectable={isTargetable}
               highlighted={isTargetable}
+              reducedMotion={reducedMotion}
               onSelect={() => handleSelectTarget(opp.id)}
             />
           );
@@ -517,7 +585,10 @@ export function PlayableOnboardingPage() {
       )}
 
       {/* Centro da Mesa: Banner de Feedback + Controles Reais */}
-      <main className="relative z-20 mx-auto flex w-full max-w-4xl flex-1 flex-col items-center justify-center px-3 py-1.5">
+      <main
+        data-seat-anchor="center"
+        className="relative z-20 mx-auto flex w-full max-w-4xl flex-1 flex-col items-center justify-center px-3 py-1.5"
+      >
         <AnimatePresence mode="wait">
           {current.entryBanner && step < 8 && (
             <motion.div
@@ -541,6 +612,15 @@ export function PlayableOnboardingPage() {
           )}
         </AnimatePresence>
 
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={`tut_center_${current.centerMode}_${selectingTargetFor ?? 'none'}_${step}`}
+            initial={reducedMotion ? false : { opacity: 0, y: 6, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={reducedMotion ? undefined : { opacity: 0, y: -4, scale: 0.98 }}
+            transition={{ duration: reducedMotion ? 0 : 0.18, ease: 'easeOut' }}
+            className="w-full"
+          >
         {/* MODO 1: Introdução (Passo 1) */}
         {current.centerMode === 'intro' && (
           <div className="flex flex-col items-center text-center">
@@ -789,6 +869,8 @@ export function PlayableOnboardingPage() {
             </div>
           </div>
         )}
+          </motion.div>
+        </AnimatePresence>
       </main>
 
       {/* Parte Inferior: Jogador Local (Esquerda), 3 Cartas em Leque (Centro), Log (Direita) */}
@@ -836,7 +918,11 @@ export function PlayableOnboardingPage() {
                   className="pixel-art h-4 w-4 object-contain"
                   draggable={false}
                 />
-                {current.playerCoins}
+                <AnimatedStatValue
+                  value={current.playerCoins}
+                  toneMode="coins"
+                  reducedMotion={reducedMotion}
+                />
               </span>
 
               <div className="flex items-center gap-2 text-[11px] text-[#F3E2BC]/80">
@@ -850,7 +936,12 @@ export function PlayableOnboardingPage() {
                   1
                 </span>
                 <span title={`Suspeita: ${current.playerSuspicion}/100`}>
-                  S:{current.playerSuspicion}
+                  <AnimatedStatValue
+                    value={current.playerSuspicion}
+                    prefix="S:"
+                    toneMode="suspicion"
+                    reducedMotion={reducedMotion}
+                  />
                 </span>
               </div>
             </div>
@@ -859,6 +950,7 @@ export function PlayableOnboardingPage() {
 
         {/* 3 Cartas Secretas em Leque (Ladina, Guardião, Oráculo) */}
         <div
+          data-seat-anchor={TUTORIAL_SELF_ID}
           aria-label="Mão de cartas secretas"
           className="flex items-end justify-center gap-1.5 sm:gap-2 pb-0.5"
         >
@@ -869,10 +961,26 @@ export function PlayableOnboardingPage() {
             const highlightCard = step === 1 && !hasInspectedCard;
 
             return (
-              <div
+              <motion.div
                 key={card.id}
-                style={{ transform: `rotate(${angle}deg) translateY(${liftY}px)` }}
-                className="transition-transform duration-200 hover:z-30 hover:scale-[1.03]"
+                initial={
+                  reducedMotion
+                    ? false
+                    : { opacity: 0, y: 26, rotate: 0, scale: 0.9 }
+                }
+                animate={{
+                  opacity: 1,
+                  y: liftY,
+                  rotate: angle,
+                  scale: 1,
+                }}
+                transition={{
+                  duration: reducedMotion ? 0 : 0.34,
+                  delay: reducedMotion ? 0 : idx * 0.08,
+                  ease: 'easeOut',
+                }}
+                whileHover={reducedMotion || card.revealed ? undefined : { scale: 1.04, zIndex: 30 }}
+                className="relative"
               >
                 <CharacterCard
                   character={card.character}
@@ -885,7 +993,7 @@ export function PlayableOnboardingPage() {
                     setHasInspectedCard(true);
                   }}
                 />
-              </div>
+              </motion.div>
             );
           })}
         </div>

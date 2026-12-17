@@ -25,20 +25,34 @@ type NewTableFxEvent =
   | { kind: 'event'; name: string }
   | { kind: 'victory'; winner: PlayerId };
 
+export type ShakeIntensity = 'light' | 'heavy';
+
+export interface TableShakeSignal {
+  id: number;
+  intensity: ShakeIntensity;
+  at: number;
+}
+
 interface TableFxStoreState {
   queue: TableFxEvent[];
   liveAnnouncement: string;
+  shake: TableShakeSignal | null;
+  victoryActive: boolean;
   enqueueFx: (event: NewTableFxEvent) => void;
   consumeFx: (ids: string[]) => void;
+  triggerShake: (intensity?: ShakeIntensity) => void;
   announce: (message: string) => void;
   clearFx: () => void;
 }
 
 let fxSeq = 0;
+let shakeSeq = 0;
 
 export const useTableFxStore = create<TableFxStoreState>((set) => ({
   queue: [],
   liveAnnouncement: '',
+  shake: null,
+  victoryActive: false,
   enqueueFx(event) {
     fxSeq += 1;
     const item: TableFxEvent = {
@@ -47,7 +61,9 @@ export const useTableFxStore = create<TableFxStoreState>((set) => ({
       at: Date.now(),
     };
     set((s) => ({
-      queue: [...s.queue.slice(-24), item],
+      queue: [...s.queue.slice(-32), item],
+      victoryActive:
+        event.kind === 'victory' ? true : event.kind === 'deal' ? false : s.victoryActive,
     }));
   },
   consumeFx(ids) {
@@ -57,10 +73,20 @@ export const useTableFxStore = create<TableFxStoreState>((set) => ({
       queue: s.queue.filter((ev) => !idSet.has(ev.id)),
     }));
   },
+  triggerShake(intensity = 'light') {
+    shakeSeq += 1;
+    set({
+      shake: {
+        id: shakeSeq,
+        intensity,
+        at: Date.now(),
+      },
+    });
+  },
   announce(liveAnnouncement) {
     set({ liveAnnouncement });
   },
   clearFx() {
-    set({ queue: [] });
+    set({ queue: [], shake: null, victoryActive: false });
   },
 }));

@@ -1,10 +1,12 @@
 import { useMemo, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { BASIC_ACTIONS, CHARACTERS } from '@taverna/game-content';
 import { GAME_CONFIG } from '@taverna/config';
 import type { ActionType, PlayerId, PublicGameState, PublicPlayer } from '@taverna/shared';
 import { TavernButton, TavernDivider } from '../../components/TavernButton.js';
 import { CharacterEmblem } from '../../components/AvatarAndCard.js';
 import { AlertIcon, CoinIcon, SparkleIcon, SwordIcon } from '../../components/Icons.js';
+import { useSettingsStore } from '../../stores/useSettingsStore.js';
 import { CLIENT_ACTION_RULES, getClientActionCost } from './actionRules.js';
 
 interface ActionBarProps {
@@ -27,6 +29,7 @@ export function ActionBar({
   onExecuteAction,
 }: ActionBarProps) {
   const [section, setSection] = useState<'basicas' | 'habilidades'>('basicas');
+  const reducedMotion = useSettingsStore((s) => s.reducedMotion);
 
   const isMyTurn =
     gameState.phase === 'action_declaration' &&
@@ -73,7 +76,13 @@ export function ActionBar({
 
   if (pendingActionType) {
     return (
-      <div className="mx-auto w-full max-w-2xl text-center">
+      <motion.div
+        key={`target-select-${pendingActionType}`}
+        initial={reducedMotion ? false : { opacity: 0, scale: 0.96, y: 6 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ duration: reducedMotion ? 0 : 0.18, ease: 'easeOut' }}
+        className="mx-auto w-full max-w-2xl text-center"
+      >
         <h2 className="font-display text-xl sm:text-2xl font-bold text-[#FFF5DC] tavern-title-shadow">
           Escolha o alvo da jogada
         </h2>
@@ -103,7 +112,7 @@ export function ActionBar({
             ))}
           </div>
         </div>
-      </div>
+      </motion.div>
     );
   }
 
@@ -153,80 +162,96 @@ export function ActionBar({
           </div>
         </div>
 
-        {section === 'basicas' ? (
-          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-5">
-            {Object.values(BASIC_ACTIONS).map((act) => {
-              const { disabled, reason } = checkDisabled(act.id);
-              const cost = getClientActionCost(act.id, activeEvent);
-              return (
-                <button
-                  key={act.id}
-                  type="button"
-                  disabled={disabled || busy}
-                  title={reason ?? act.description}
-                  onClick={() => handleActionClick(act.id)}
-                  className={`flex min-h-[54px] flex-col justify-between rounded-xl border p-2 text-left transition-[transform,border-color,background-color] duration-150 ${
-                    act.id === 'contratar_mercenario' && mustHireMercenary && isMyTurn
-                      ? 'border-[#F4D382] bg-[#6E1E24]/90 text-[#FFF4DC] ring-1 ring-[#F4D382]'
-                      : 'border-[#B98637]/60 bg-gradient-to-b from-[#331D13]/92 to-[#1E100A]/95 text-[#F3E2BC] hover:border-[#F4D382] hover:brightness-110 active:scale-[0.98]'
-                  } disabled:cursor-not-allowed disabled:opacity-40`}
-                >
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="font-display text-xs font-bold leading-tight text-[#FFF2D4]">
-                      {act.name}
+        <AnimatePresence mode="wait">
+          {section === 'basicas' ? (
+            <motion.div
+              key="tab-basicas"
+              initial={reducedMotion ? false : { opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={reducedMotion ? undefined : { opacity: 0, y: -4 }}
+              transition={{ duration: reducedMotion ? 0 : 0.14, ease: 'easeOut' }}
+              className="grid grid-cols-2 gap-1.5 sm:grid-cols-3 lg:grid-cols-5"
+            >
+              {Object.values(BASIC_ACTIONS).map((act) => {
+                const { disabled, reason } = checkDisabled(act.id);
+                const cost = getClientActionCost(act.id, activeEvent);
+                return (
+                  <button
+                    key={act.id}
+                    type="button"
+                    disabled={disabled || busy}
+                    title={reason ?? act.description}
+                    onClick={() => handleActionClick(act.id)}
+                    className={`flex min-h-[54px] flex-col justify-between rounded-xl border p-2 text-left transition-[transform,border-color,background-color] duration-150 ${
+                      act.id === 'contratar_mercenario' && mustHireMercenary && isMyTurn
+                        ? 'border-[#F4D382] bg-[#6E1E24]/90 text-[#FFF4DC] ring-1 ring-[#F4D382]'
+                        : 'border-[#B98637]/60 bg-gradient-to-b from-[#331D13]/92 to-[#1E100A]/95 text-[#F3E2BC] hover:border-[#F4D382] hover:brightness-110 active:scale-[0.98]'
+                    } disabled:cursor-not-allowed disabled:opacity-40`}
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="font-display text-xs font-bold leading-tight text-[#FFF2D4]">
+                        {act.name}
+                      </span>
+                      {cost > 0 && (
+                        <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-[#140B07]/90 px-1.5 py-0.5 font-ui text-[10px] font-bold text-[#F4D382] tabular-nums">
+                          <CoinIcon size={10} />
+                          {cost}
+                        </span>
+                      )}
+                    </div>
+                    <span className="mt-1 line-clamp-2 text-[10px] leading-tight text-[#EAD7AD]/78">
+                      {act.id === 'trabalhar' && activeEvent === 'festival_medieval'
+                        ? 'Festival: recebe 2 moedas!'
+                        : act.description}
                     </span>
-                    {cost > 0 && (
-                      <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-[#140B07]/90 px-1.5 py-0.5 font-ui text-[10px] font-bold text-[#F4D382] tabular-nums">
-                        <CoinIcon size={10} />
-                        {cost}
+                  </button>
+                );
+              })}
+            </motion.div>
+          ) : (
+            <motion.div
+              key="tab-habilidades"
+              initial={reducedMotion ? false : { opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={reducedMotion ? undefined : { opacity: 0, y: -4 }}
+              transition={{ duration: reducedMotion ? 0 : 0.14, ease: 'easeOut' }}
+              className="grid grid-cols-2 gap-1.5 sm:grid-cols-4"
+            >
+              {Object.values(CHARACTERS).map((ch) => {
+                const { disabled, reason } = checkDisabled(ch.actionType);
+                const cost = getClientActionCost(ch.actionType, activeEvent);
+                return (
+                  <button
+                    key={ch.id}
+                    type="button"
+                    disabled={disabled || busy}
+                    title={reason ?? ch.ability}
+                    onClick={() => handleActionClick(ch.actionType)}
+                    className="flex min-h-[56px] flex-col justify-between rounded-xl border border-[#B98637]/60 bg-gradient-to-b from-[#331D13]/92 to-[#1E100A]/95 p-2 text-left text-[#F3E2BC] transition-[transform,border-color,filter] duration-150 hover:border-[#F4D382] hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="inline-flex items-center gap-1 font-display text-xs font-bold leading-tight text-[#FFF2D4]">
+                        <span style={{ color: ch.palette[0] }}>
+                          <CharacterEmblem character={ch.id} size={13} />
+                        </span>
+                        {ch.title}
                       </span>
-                    )}
-                  </div>
-                  <span className="mt-1 line-clamp-2 text-[10px] leading-tight text-[#EAD7AD]/78">
-                    {act.id === 'trabalhar' && activeEvent === 'festival_medieval'
-                      ? 'Festival: recebe 2 moedas!'
-                      : act.description}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
-            {Object.values(CHARACTERS).map((ch) => {
-              const { disabled, reason } = checkDisabled(ch.actionType);
-              const cost = getClientActionCost(ch.actionType, activeEvent);
-              return (
-                <button
-                  key={ch.id}
-                  type="button"
-                  disabled={disabled || busy}
-                  title={reason ?? ch.ability}
-                  onClick={() => handleActionClick(ch.actionType)}
-                  className="flex min-h-[56px] flex-col justify-between rounded-xl border border-[#B98637]/60 bg-gradient-to-b from-[#331D13]/92 to-[#1E100A]/95 p-2 text-left text-[#F3E2BC] transition-[transform,border-color,filter] duration-150 hover:border-[#F4D382] hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="inline-flex items-center gap-1 font-display text-xs font-bold leading-tight text-[#FFF2D4]">
-                      <span style={{ color: ch.palette[0] }}>
-                        <CharacterEmblem character={ch.id} size={13} />
-                      </span>
-                      {ch.title}
+                      {cost > 0 && (
+                        <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-[#140B07]/90 px-1.5 py-0.5 font-ui text-[10px] font-bold text-[#F4D382] tabular-nums">
+                          <CoinIcon size={10} />
+                          {cost}
+                        </span>
+                      )}
+                    </div>
+                    <span className="mt-1 line-clamp-2 text-[10px] leading-tight text-[#EAD7AD]/78">
+                      {ch.ability}
                     </span>
-                    {cost > 0 && (
-                      <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-[#140B07]/90 px-1.5 py-0.5 font-ui text-[10px] font-bold text-[#F4D382] tabular-nums">
-                        <CoinIcon size={10} />
-                        {cost}
-                      </span>
-                    )}
-                  </div>
-                  <span className="mt-1 line-clamp-2 text-[10px] leading-tight text-[#EAD7AD]/78">
-                    {ch.ability}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-        )}
+                  </button>
+                );
+              })}
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {!isMyTurn && selfPlayer.eliminated && (
           <div className="mt-2 flex items-center justify-center gap-1.5 text-xs text-[#F09BA1]">

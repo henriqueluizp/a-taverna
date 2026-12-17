@@ -1,8 +1,10 @@
+import { motion } from 'motion/react';
 import { ACTION_LABELS, CHARACTERS } from '@taverna/game-content';
 import type { ActionType, BlockType, CharacterId, PlayerId, PublicGameState } from '@taverna/shared';
 import { TavernButton, TavernDivider } from '../../components/TavernButton.js';
 import { CheckIcon, CrossedSwordsIcon, HourglassIcon, ShieldIcon } from '../../components/Icons.js';
 import { useCountdown } from '../../hooks/useCountdown.js';
+import { useSettingsStore } from '../../stores/useSettingsStore.js';
 import { CLIENT_ACTION_RULES } from './actionRules.js';
 
 interface ReactionBarProps {
@@ -49,6 +51,7 @@ export function ReactionBar({
 }: ReactionBarProps) {
   const rw = gameState.reactionWindow;
   const pa = gameState.pendingAction;
+  const reducedMotion = useSettingsStore((s) => s.reducedMotion);
   const { remainingSeconds, isUrgent } = useCountdown(rw?.deadline ?? null);
 
   if (!rw || !pa) return null;
@@ -121,7 +124,12 @@ export function ReactionBar({
           Você passou. Aguardando os demais jogadores...
         </p>
       ) : (
-        <div className="mt-4 sm:mt-5 flex flex-wrap items-center justify-center gap-3 sm:gap-4">
+        <motion.div
+          initial={reducedMotion ? false : { opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: reducedMotion ? 0 : 0.2, delay: reducedMotion ? 0 : 0.05, ease: 'easeOut' }}
+          className="mt-4 sm:mt-5 flex flex-wrap items-center justify-center gap-3 sm:gap-4"
+        >
           {(rw.kind === 'challenge_action' || rw.kind === 'challenge_block') && (
             <TavernButton
               variant="danger"
@@ -166,7 +174,7 @@ export function ReactionBar({
           >
             Passar
           </TavernButton>
-        </div>
+        </motion.div>
       )}
     </div>
   );

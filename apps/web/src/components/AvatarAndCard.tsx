@@ -163,10 +163,10 @@ export function CharacterCard({
         onClick={onClick}
         disabled={disabled}
         aria-label={`${def.name}, ${def.title}${revealed ? ' (revelada)' : ''}`}
-        className={`group relative flex w-[92px] sm:w-[126px] lg:w-[140px] flex-col overflow-hidden rounded-[10px] border-[2.5px] border-[#E7C06D] bg-[#24140C] shadow-[0_10px_24px_rgba(0,0,0,0.78),0_0_0_2px_#140A06] transition-transform duration-200 ${
+        className={`group relative flex w-[92px] sm:w-[126px] lg:w-[140px] flex-col overflow-hidden rounded-[10px] border-[2.5px] border-[#E7C06D] bg-[#24140C] shadow-[0_10px_24px_rgba(0,0,0,0.78),0_0_0_2px_#140A06] transition-[transform,box-shadow,filter] duration-200 ease-out ${
           revealed
-            ? 'opacity-65 grayscale-[65%]'
-            : 'hover:-translate-y-4 hover:z-30 hover:shadow-[0_18px_32px_rgba(0,0,0,0.85),0_0_20px_rgba(244,211,130,0.45)]'
+            ? 'tavern-card-revealed-flip opacity-65 grayscale-[65%] border-[#9B3B42]'
+            : 'tavern-card-sheen hover:-translate-y-4 hover:z-30 hover:border-[#FFF0B8] hover:shadow-[0_20px_36px_rgba(0,0,0,0.88),0_0_24px_rgba(244,211,130,0.52)] active:scale-[0.98]'
         } ${selected ? 'ring-2 ring-[#F8DF96] -translate-y-3' : ''} ${className}`}
       >
         <div className="relative aspect-[3/3.65] w-full overflow-hidden bg-[#170D09]">
