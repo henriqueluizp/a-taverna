@@ -34,6 +34,17 @@ export const AVATAR_META: Record<string, { label: string; bg: string; accent: st
   'bot-lia': { label: 'Lia', bg: '#3D4D66', accent: '#E8B85C', initials: 'LI' },
 };
 
+export const CHARACTER_SHORT_LABEL: Record<CharacterId, string> = {
+  mercador: 'Mercador',
+  ladina: 'Ladina',
+  guardiao: 'Guardião',
+  assassina: 'Assassina',
+  alquimista: 'Alquimista',
+  oraculo: 'Oráculo',
+  barbaro: 'Bárbaro',
+  ilusionista: 'Ilusionista',
+};
+
 export function AvatarBadge({
   avatar,
   name,
@@ -44,7 +55,7 @@ export function AvatarBadge({
   avatar: string;
   name?: string;
   isBot?: boolean;
-  size?: 'sm' | 'md' | 'lg';
+  size?: 'sm' | 'md' | 'lg' | 'xl';
   highlight?: boolean;
 }) {
   const [imgFailed, setImgFailed] = useState(false);
@@ -59,16 +70,20 @@ export function AvatarBadge({
   const dims =
     size === 'sm'
       ? 'h-8 w-8 text-xs'
-      : size === 'lg'
-        ? 'h-14 w-14 text-base'
-        : 'h-10 w-10 text-sm';
+      : size === 'xl'
+        ? 'h-20 w-20 text-lg'
+        : size === 'lg'
+          ? 'h-14 w-14 text-base'
+          : 'h-10 w-10 text-sm';
 
   const hasAsset = Boolean(AVATAR_META[avatar]) && !imgFailed;
 
   return (
     <div
       className={`relative inline-flex shrink-0 items-center justify-center overflow-visible rounded-xl font-display font-bold select-none border-2 ${dims} ${
-        highlight ? 'border-[#E8B85C] shadow-[0_0_12px_rgba(232,184,92,0.45)]' : 'border-[#805031]'
+        highlight
+          ? 'border-[#F4D382] shadow-[0_0_16px_rgba(244,211,130,0.65)]'
+          : 'border-[#C6923D]'
       }`}
       style={{ backgroundColor: meta.bg, color: meta.accent }}
       title={meta.label}
@@ -78,7 +93,7 @@ export function AvatarBadge({
           src={`/assets/avatars/${avatar}.png`}
           alt={`Avatar ${meta.label}`}
           onError={() => setImgFailed(true)}
-          className="pixel-art h-full w-full rounded-[9px] object-cover"
+          className="h-full w-full rounded-[9px] object-cover"
           draggable={false}
         />
       ) : (
@@ -86,7 +101,7 @@ export function AvatarBadge({
       )}
       {isBot && (
         <span
-          className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full border border-[#17110F] bg-[#517BA3] text-[#EAD7AD]"
+          className="absolute -bottom-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full border border-[#140B07] bg-[#1E3E5C] text-[#F4D382]"
           title="Bot"
         >
           <BotIcon size={10} />
@@ -122,8 +137,10 @@ interface CharacterCardProps {
   revealed?: boolean;
   selected?: boolean;
   compact?: boolean;
+  handMode?: boolean;
   disabled?: boolean;
   onClick?: () => void;
+  className?: string;
 }
 
 export function CharacterCard({
@@ -131,16 +148,62 @@ export function CharacterCard({
   revealed = false,
   selected = false,
   compact = false,
+  handMode = false,
   disabled = false,
   onClick,
+  className = '',
 }: CharacterCardProps) {
   const def = character ? CHARACTERS[character] : null;
-  const primaryColor = def?.palette[0] ?? '#805031';
-  const secondaryColor = def?.palette[1] ?? '#38251B';
+  const shortLabel = character ? CHARACTER_SHORT_LABEL[character] : '';
+
+  if (handMode && def) {
+    return (
+      <button
+        type="button"
+        onClick={onClick}
+        disabled={disabled}
+        aria-label={`${def.name}, ${def.title}${revealed ? ' (revelada)' : ''}`}
+        className={`group relative flex w-[92px] sm:w-[126px] lg:w-[140px] flex-col overflow-hidden rounded-[10px] border-[2.5px] border-[#E7C06D] bg-[#24140C] shadow-[0_10px_24px_rgba(0,0,0,0.78),0_0_0_2px_#140A06] transition-transform duration-200 ${
+          revealed
+            ? 'opacity-65 grayscale-[65%]'
+            : 'hover:-translate-y-4 hover:z-30 hover:shadow-[0_18px_32px_rgba(0,0,0,0.85),0_0_20px_rgba(244,211,130,0.45)]'
+        } ${selected ? 'ring-2 ring-[#F8DF96] -translate-y-3' : ''} ${className}`}
+      >
+        <div className="relative aspect-[3/3.65] w-full overflow-hidden bg-[#170D09]">
+          <img
+            src={`/assets/cards/${def.id}.png`}
+            alt={`Ilustração de ${def.name}, ${def.title}`}
+            className="h-full w-full object-cover object-top"
+            draggable={false}
+          />
+          {def.cost > 0 && (
+            <span className="absolute right-1.5 top-1.5 inline-flex items-center gap-0.5 rounded-md border border-[#E8B85C]/80 bg-[#160B07]/90 px-1.5 py-0.5 font-ui text-[10px] font-bold text-[#F4D382] tabular-nums shadow">
+              <CoinIcon size={10} />
+              {def.cost}
+            </span>
+          )}
+          {revealed && (
+            <div className="absolute inset-0 flex items-center justify-center bg-[#2A0B0D]/60">
+              <span className="rounded border border-[#E3B45A]/70 bg-[#5C171C]/95 px-2 py-0.5 font-ui text-[10px] font-bold uppercase tracking-wider text-[#FFF1D4]">
+                Revelada
+              </span>
+            </div>
+          )}
+        </div>
+
+        {/* Faixa de pergaminho na base com nome em fonte serifada medieval */}
+        <div className="relative flex items-center justify-center border-t-2 border-[#B38137] bg-gradient-to-b from-[#F4DFB0] via-[#E8CC93] to-[#D6B16F] px-1 py-1.5 sm:py-2 text-center shadow-[inset_0_1px_0_rgba(255,252,240,0.7)]">
+          <span className="font-display text-xs sm:text-[15px] lg:text-base font-bold leading-none tracking-wide text-[#221209]">
+            {shortLabel}
+          </span>
+        </div>
+      </button>
+    );
+  }
 
   const baseClass = compact
-    ? 'w-24 sm:w-28 rounded-xl p-1.5'
-    : 'w-36 sm:w-44 rounded-xl p-2.5';
+    ? 'w-24 sm:w-28 rounded-xl p-1'
+    : 'w-40 sm:w-44 rounded-xl p-1.5';
 
   return (
     <button
@@ -148,63 +211,58 @@ export function CharacterCard({
       onClick={onClick}
       disabled={disabled}
       aria-label={def ? `${def.name}, ${def.title}${revealed ? ' (revelada)' : ''}` : 'Carta oculta'}
-      className={`group relative flex flex-col justify-between text-left transition-transform duration-150 ${baseClass} ${
+      className={`group relative flex flex-col justify-between overflow-hidden text-left transition-transform duration-150 border-2 bg-[#1D110B] ${baseClass} ${
         revealed ? 'opacity-65 grayscale-[55%]' : 'hover:-translate-y-1'
       } ${
         selected
-          ? 'ring-2 ring-[#E8B85C] shadow-[0_0_20px_rgba(232,184,92,0.45)] -translate-y-1'
-          : 'border border-[#E8B85C]/35 shadow-[0_8px_20px_rgba(0,0,0,0.5)]'
-      } ${disabled ? 'cursor-default hover:translate-y-0' : ''}`}
-      style={{
-        background: def
-          ? `linear-gradient(165deg, ${primaryColor}35 0%, #241812 48%, ${secondaryColor}66 100%)`
-          : 'linear-gradient(160deg, #38251B 0%, #1C130E 100%)',
-      }}
+          ? 'border-[#F8DF96] ring-2 ring-[#E8B85C] shadow-[0_0_22px_rgba(232,184,92,0.5)] -translate-y-1'
+          : 'border-[#C8943E] shadow-[0_10px_24px_rgba(0,0,0,0.6)]'
+      } ${disabled ? 'cursor-default hover:translate-y-0' : ''} ${className}`}
     >
       {def ? (
         <>
-          <div className="relative overflow-hidden rounded-lg border border-[#E8B85C]/30 bg-[#17110F]">
+          <div className="relative overflow-hidden rounded-lg border border-[#E8B85C]/45 bg-[#140B07]">
             <img
               src={`/assets/cards/${def.id}.png`}
               alt={`Ilustração de ${def.name}, ${def.title}`}
-              className={`pixel-art w-full object-cover ${compact ? 'h-20 sm:h-24' : 'h-32 sm:h-36'}`}
+              className={`w-full object-cover object-top ${compact ? 'h-24 sm:h-28' : 'h-40 sm:h-44'}`}
               draggable={false}
             />
             {def.cost > 0 && (
-              <span className="absolute right-1 top-1 inline-flex items-center gap-0.5 rounded-md border border-[#E8B85C]/50 bg-[#17110F]/90 px-1.5 py-0.5 font-ui text-[10px] font-bold text-[#E8B85C] tabular-nums">
+              <span className="absolute right-1 top-1 inline-flex items-center gap-0.5 rounded-md border border-[#E8B85C]/70 bg-[#140B07]/90 px-1.5 py-0.5 font-ui text-[10px] font-bold text-[#F4D382] tabular-nums">
                 <CoinIcon size={10} />
                 {def.cost}
               </span>
             )}
           </div>
 
-          <div className="mt-1.5 px-0.5">
-            <div className="font-display text-xs sm:text-sm font-bold leading-tight text-[#EAD7AD]">
-              {def.name}
+          <div className="mt-1.5 rounded-md border border-[#A6752B]/70 bg-gradient-to-b from-[#F4DFB0] to-[#DEC084] px-2 py-1 text-center">
+            <div className="font-display text-xs sm:text-sm font-bold leading-tight text-[#23130B]">
+              {shortLabel}
             </div>
-            <div className="font-ui text-[10px] sm:text-[11px] font-medium text-[#E8B85C]/90">
-              {def.title}
+            <div className="font-ui text-[10px] font-semibold text-[#5A3516]">
+              {def.name}
             </div>
           </div>
 
           {!compact && (
-            <p className="mt-1.5 line-clamp-3 px-0.5 font-ui text-[11px] leading-snug text-[#EAD7AD]/80">
+            <p className="mt-1.5 line-clamp-3 px-1 pb-1 font-ui text-[11px] leading-snug text-[#F3E2BC]/85">
               {def.ability}
             </p>
           )}
 
           {revealed && (
-            <div className="mt-1.5 rounded bg-[#873C42]/85 px-1.5 py-0.5 text-center font-ui text-[10px] font-semibold uppercase tracking-wider text-[#EAD7AD]">
+            <div className="mt-1 rounded bg-[#6E1E24] px-1.5 py-0.5 text-center font-ui text-[10px] font-semibold uppercase tracking-wider text-[#FFF4DC]">
               Revelada
             </div>
           )}
         </>
       ) : (
-        <div className="overflow-hidden rounded-lg border border-[#E8B85C]/30 bg-[#17110F]">
+        <div className="overflow-hidden rounded-lg border border-[#E8B85C]/45 bg-[#140B07]">
           <img
             src="/assets/cards/card-back.png"
             alt="Verso da carta de A Taverna"
-            className={`pixel-art w-full object-cover ${compact ? 'h-28' : 'h-44'}`}
+            className={`w-full object-cover ${compact ? 'h-28' : 'h-48'}`}
             draggable={false}
           />
         </div>

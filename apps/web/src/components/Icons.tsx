@@ -282,3 +282,45 @@ export function TrashIcon({ size = 18, ...props }: IconProps) {
     </svg>
   );
 }
+
+export function CrossedSwordsIcon({ size = 20, ...props }: IconProps) {
+  return (
+    <svg {...base(size)} {...props}>
+      <path d="M14.5 17.5L4 7V4h3l10.5 10.5" />
+      <path d="M9.5 17.5L20 7V4h-3L6.5 14.5" />
+      <path d="M13 19l6-6" />
+      <path d="M11 19l-6-6" />
+      <path d="M16 16l4 4" />
+      <path d="M8 16l-4 4" />
+    </svg>
+  );
+}
+
+export function VolumeMuteIcon({ size = 18, ...props }: IconProps) {
+  return (
+    <svg {...base(size)} {...props}>
+      <path d="M11 5L6 9H3v6h3l5 4V5z" />
+      <path d="M22 9l-6 6M16 9l6 6" />
+    </svg>
+  );
+}
+
+export function HourglassIcon({ size = 15, ...props }: IconProps) {
+  return (
+    <svg {...base(size)} {...props}>
+      <path d="M6 3h12M6 21h12" />
+      <path d="M7 3v3.5a5 5 0 0 0 2.5 4.3L12 12l2.5-1.2A5 5 0 0 0 17 6.5V3" />
+      <path d="M7 21v-3.5a5 5 0 0 1 2.5-4.3L12 12l2.5 1.2a5 5 0 0 1 2.5 4.3V21" />
+    </svg>
+  );
+}
+
+export function HistoryIcon({ size = 18, ...props }: IconProps) {
+  return (
+    <svg {...base(size)} {...props}>
+      <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+      <path d="M3 3v5h5" />
+      <path d="M12 7v5l3.5 2" />
+    </svg>
+  );
+}

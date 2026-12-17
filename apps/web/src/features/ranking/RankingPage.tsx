@@ -195,8 +195,8 @@ export function RankingPage() {
       <main className="mx-auto max-w-5xl px-4 py-8">
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="flex items-center gap-2 font-display text-3xl font-bold text-[#E8B85C]">
-              <TrophyIcon size={28} /> Mural da Taverna
+            <h1 className="flex items-center gap-2 font-display text-3xl font-bold text-[#FFF4DC] tavern-title-shadow">
+              <TrophyIcon size={28} className="text-[#F4D382]" /> Mural da Taverna
             </h1>
             <p className="mt-1 font-ui text-sm text-[#EAD7AD]/80">
               Classificação persistente, histórico de partidas e conquistas dos frequentadores.

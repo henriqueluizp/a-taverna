@@ -1,24 +1,25 @@
 @import "tailwindcss";
 
 :root {
-  --bg-dark: #17110F;
-  --wood-dark: #38251B;
-  --wood-mid: #4B3123;
-  --wood-light: #805031;
+  --bg-dark: #140B07;
+  --wood-dark: #2B170F;
+  --wood-mid: #442619;
+  --wood-light: #7A4729;
   --gold: #E8B85C;
-  --gold-dim: #B58A3C;
-  --parchment: #EAD7AD;
-  --parchment-muted: #BFA97E;
-  --wine-red: #873C42;
-  --moss-green: #526A49;
-  --arcane-blue: #517BA3;
+  --gold-bright: #F4D382;
+  --gold-dim: #A6752B;
+  --parchment: #F3E2BC;
+  --parchment-muted: #CBB386;
+  --wine-red: #6E1E24;
+  --moss-green: #1D4B3B;
+  --arcane-blue: #1E3E5C;
 
-  --surface-canvas: #17110F;
-  --surface-panel: #251913;
-  --surface-elevated: #312118;
-  --surface-sunken: #120D0B;
-  --border-warm: rgba(232, 184, 92, 0.22);
-  --border-subtle: rgba(234, 215, 173, 0.12);
+  --surface-canvas: #140B07;
+  --surface-panel: #1F120C;
+  --surface-elevated: #2D1A11;
+  --surface-sunken: #120A07;
+  --border-warm: rgba(232, 184, 92, 0.42);
+  --border-subtle: rgba(243, 226, 188, 0.16);
 }
 
 @layer base {
@@ -28,7 +29,7 @@
     min-height: 100%;
     background-color: var(--bg-dark);
     color: var(--parchment);
-    font-family: ui-serif, Georgia, Cambria, "Times New Roman", Times, serif;
+    font-family: Georgia, "Palatino Linotype", "Book Antiqua", Palatino, serif;
   }
 
   button,
@@ -45,14 +46,14 @@
   }
 
   :focus-visible {
-    outline: 2px solid var(--gold);
+    outline: 2px solid var(--gold-bright);
     outline-offset: 2px;
   }
 }
 
 .font-display {
-  font-family: "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif;
-  letter-spacing: 0.03em;
+  font-family: Georgia, "Palatino Linotype", "Book Antiqua", Palatino, serif;
+  letter-spacing: 0.02em;
 }
 
 .font-ui {
@@ -68,52 +69,148 @@
   image-rendering: crisp-edges;
 }
 
-/* Superfícies de madeira e pergaminho da taverna */
+/* Cenário full-bleed da taverna */
+.tavern-scene-bg {
+  background-color: #140B07;
+  background-image: url('/assets/bg/tavern-table-bg.png');
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+/* Fundo com vinheta quente para Home, Lobby, Tutorial, Ranking e Configurações */
+.tavern-wood-bg {
+  background-color: #140B07;
+  background-image:
+    radial-gradient(ellipse at 50% 24%, rgba(28, 15, 9, 0.56) 0%, rgba(16, 9, 6, 0.86) 72%, rgba(12, 6, 4, 0.95) 100%),
+    url('/assets/bg/tavern-table-bg.png');
+  background-size: cover, cover;
+  background-position: center, center;
+  background-attachment: fixed, fixed;
+}
+
+/* Painéis ornamentados de madeira e ouro */
 .tavern-panel {
-  background: linear-gradient(180deg, rgba(56, 37, 27, 0.94) 0%, rgba(33, 22, 16, 0.97) 100%);
-  border: 1px solid var(--border-warm);
+  background: linear-gradient(180deg, rgba(40, 22, 14, 0.92) 0%, rgba(22, 12, 8, 0.96) 100%);
+  border: 1.5px solid rgba(216, 162, 74, 0.55);
   box-shadow:
-    inset 0 1px 0 rgba(234, 215, 173, 0.08),
-    0 12px 32px rgba(0, 0, 0, 0.55);
+    inset 0 1px 0 rgba(244, 211, 130, 0.2),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(18, 10, 6, 0.9),
+    0 14px 36px rgba(0, 0, 0, 0.65);
 }
 
 .tavern-card-surface {
-  background: linear-gradient(180deg, rgba(49, 33, 24, 0.96) 0%, rgba(28, 19, 14, 0.98) 100%);
-  border: 1px solid rgba(232, 184, 92, 0.28);
+  background: linear-gradient(180deg, rgba(44, 25, 16, 0.94) 0%, rgba(24, 13, 9, 0.98) 100%);
+  border: 1.5px solid rgba(216, 162, 74, 0.42);
   box-shadow:
-    inset 0 1px 0 rgba(232, 184, 92, 0.12),
-    0 6px 18px rgba(0, 0, 0, 0.45);
+    inset 0 1px 0 rgba(244, 211, 130, 0.14),
+    0 8px 22px rgba(0, 0, 0, 0.52);
 }
 
 .tavern-parchment {
-  background: linear-gradient(180deg, #EAD7AD 0%, #DFC693 100%);
-  color: #241710;
-  border: 1px solid #805031;
+  background: linear-gradient(180deg, #F5E2B8 0%, #DFC086 100%);
+  color: #23130B;
+  border: 1px solid #8E5E24;
   box-shadow:
-    inset 0 1px 0 rgba(255, 250, 235, 0.6),
-    0 6px 18px rgba(0, 0, 0, 0.4);
+    inset 0 1px 0 rgba(255, 250, 235, 0.65),
+    0 6px 18px rgba(0, 0, 0, 0.42);
 }
 
 .tavern-input {
-  background-color: var(--surface-sunken);
+  background-color: rgba(16, 9, 6, 0.88);
   color: var(--parchment);
-  border: 1px solid rgba(128, 80, 49, 0.65);
+  border: 1px solid rgba(184, 132, 58, 0.55);
   transition: border-color 180ms ease-out, box-shadow 180ms ease-out;
 }
 
 .tavern-input:focus {
-  border-color: var(--gold);
-  box-shadow: 0 0 0 2px rgba(232, 184, 92, 0.2);
+  border-color: var(--gold-bright);
+  box-shadow: 0 0 0 2px rgba(232, 184, 92, 0.28);
   outline: none;
 }
 
-.tavern-wood-bg {
-  background-color: #17110F;
-  background-image:
-    radial-gradient(ellipse at 50% 0%, rgba(232, 184, 92, 0.14) 0%, rgba(128, 80, 49, 0.08) 38%, rgba(23, 17, 15, 0.94) 78%),
-    url('/assets/props/wood-tile.png');
-  background-size: auto, 128px 128px;
-  background-blend-mode: normal, soft-light;
+/* Placa medieval escura com borda dourada chanfrada (adversários e jogador local) */
+.tavern-nameplate {
+  background: linear-gradient(180deg, rgba(36, 20, 12, 0.96) 0%, rgba(20, 11, 7, 0.98) 100%);
+  border: 2px solid #C9953D;
+  box-shadow:
+    inset 0 1px 0 rgba(244, 211, 130, 0.3),
+    0 0 0 2px #140A06,
+    0 6px 16px rgba(0, 0, 0, 0.72);
+}
+
+.tavern-nameplate-active {
+  border-color: #F6D884;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 195, 0.5),
+    0 0 0 2px #1B0E08,
+    0 0 20px rgba(244, 211, 130, 0.65),
+    0 8px 20px rgba(0, 0, 0, 0.78);
+}
+
+/* Botões quadrados ornamentados dourados (Áudio, Configurações, Chat, Histórico) */
+.tavern-icon-btn {
+  background: linear-gradient(180deg, rgba(42, 24, 15, 0.94) 0%, rgba(21, 11, 7, 0.97) 100%);
+  border: 2px solid #D8A24A;
+  color: #F4D382;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 236, 182, 0.32),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.55),
+    0 0 0 2px #140A06,
+    0 6px 14px rgba(0, 0, 0, 0.65);
+  transition: transform 150ms ease-out, filter 150ms ease-out, border-color 150ms ease-out;
+}
+
+.tavern-icon-btn:hover {
+  border-color: #F8DF96;
+  filter: brightness(1.12);
+}
+
+.tavern-icon-btn:active {
+  transform: scale(0.95);
+}
+
+/* Botão grande chanfrado com borda dourada dupla (Desafiar, Bloquear, Passar) */
+.tavern-ornate-btn {
+  position: relative;
+  border: 2px solid #E3B45A;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 190, 0.35),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.45),
+    0 0 0 2px #160B06,
+    0 8px 20px rgba(0, 0, 0, 0.68);
+  transition: transform 150ms ease-out, filter 150ms ease-out, box-shadow 150ms ease-out;
+}
+
+.tavern-ornate-btn:hover:not(:disabled) {
+  filter: brightness(1.1);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 245, 205, 0.48),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.45),
+    0 0 0 2px #160B06,
+    0 0 18px rgba(244, 211, 130, 0.35),
+    0 10px 24px rgba(0, 0, 0, 0.72);
+}
+
+.tavern-ornate-btn:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* Moldura dourada para retrato do jogador local */
+.tavern-portrait-frame {
+  border: 2.5px solid #E0AE52;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 238, 186, 0.38),
+    0 0 0 2px #140A06,
+    0 8px 20px rgba(0, 0, 0, 0.75);
+}
+
+/* Sombra dramática para títulos sobre a madeira da mesa */
+.tavern-title-shadow {
+  text-shadow:
+    0 2px 4px rgba(0, 0, 0, 0.92),
+    0 4px 16px rgba(0, 0, 0, 0.78);
 }
 
 /* Animação sutil de brasas/velas (desligada em reduced-motion) */
@@ -176,14 +273,14 @@
 }
 
 ::-webkit-scrollbar-track {
-  background: #17110F;
+  background: #140B07;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #523626;
+  background: #5B3823;
   border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #805031;
+  background: #9B6A33;
 }

@@ -13,23 +13,23 @@ interface TavernButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const VARIANT_CLASSES: Record<TavernButtonVariant, string> = {
   primary:
-    'bg-gradient-to-b from-[#E8B85C] to-[#B98632] text-[#17110F] font-semibold border border-[#F5D692]/70 shadow-[0_4px_14px_rgba(232,184,92,0.22)] hover:brightness-105 active:scale-[0.97]',
+    'tavern-ornate-btn bg-gradient-to-b from-[#F2C96E] via-[#D89F3F] to-[#AE7622] text-[#1A0E08] font-bold border-[#FCE09A] hover:brightness-105',
   secondary:
-    'bg-gradient-to-b from-[#4B3123] to-[#312016] text-[#EAD7AD] font-medium border border-[#805031]/80 hover:border-[#E8B85C]/60 hover:bg-[#573828] active:scale-[0.97]',
+    'tavern-ornate-btn bg-gradient-to-b from-[#45281A] to-[#26140C] text-[#F3E2BC] font-semibold border-[#C6923D]',
   danger:
-    'bg-gradient-to-b from-[#9E454C] to-[#742F35] text-[#EAD7AD] font-semibold border border-[#C4666D]/50 hover:brightness-110 active:scale-[0.97]',
+    'tavern-ornate-btn bg-gradient-to-b from-[#81232A] via-[#6E1E24] to-[#4A1116] text-[#FFF4DC] font-semibold border-[#E3B45A]',
   success:
-    'bg-gradient-to-b from-[#617D56] to-[#465B3E] text-[#EAD7AD] font-semibold border border-[#84A676]/50 hover:brightness-110 active:scale-[0.97]',
+    'tavern-ornate-btn bg-gradient-to-b from-[#265D49] via-[#1D4B3B] to-[#123328] text-[#FFF4DC] font-semibold border-[#E3B45A]',
   arcane:
-    'bg-gradient-to-b from-[#5E8BB6] to-[#416588] text-[#EAD7AD] font-semibold border border-[#8BB5DC]/50 hover:brightness-110 active:scale-[0.97]',
+    'tavern-ornate-btn bg-gradient-to-b from-[#295378] via-[#1E3E5C] to-[#13293F] text-[#FFF4DC] font-semibold border-[#E3B45A]',
   ghost:
-    'bg-transparent text-[#EAD7AD]/85 hover:text-[#E8B85C] hover:bg-[#38251B]/60 border border-transparent hover:border-[#805031]/50 active:scale-[0.97]',
+    'bg-transparent text-[#F3E2BC]/85 hover:text-[#F4D382] hover:bg-[#382115]/70 border border-transparent hover:border-[#C6923D]/45 active:scale-[0.97]',
 };
 
 const SIZE_CLASSES: Record<TavernButtonSize, string> = {
   sm: 'min-h-[38px] px-3 py-1.5 text-xs rounded-lg gap-1.5',
   md: 'min-h-[44px] px-4 py-2 text-sm rounded-lg gap-2',
-  lg: 'min-h-[48px] px-5 py-2.5 text-base rounded-xl gap-2.5',
+  lg: 'min-h-[50px] px-6 py-2.5 text-base rounded-xl gap-2.5',
 };
 
 export function TavernButton({
@@ -69,5 +69,16 @@ export function TavernButton({
       )}
       {children}
     </button>
+  );
+}
+
+/** Divisor horizontal dourado com losango central, inspirado na mesa da taverna */
+export function TavernDivider({ className = '' }: { className?: string }) {
+  return (
+    <div className={`flex items-center justify-center gap-2 ${className}`} aria-hidden="true">
+      <span className="h-[1.5px] w-16 sm:w-28 bg-gradient-to-r from-transparent via-[#E0AE52]/85 to-[#F4D382]" />
+      <span className="h-2.5 w-2.5 rotate-45 border border-[#F8DF96] bg-[#C89135] shadow-[0_0_8px_rgba(244,211,130,0.75)]" />
+      <span className="h-[1.5px] w-16 sm:w-28 bg-gradient-to-l from-transparent via-[#E0AE52]/85 to-[#F4D382]" />
+    </div>
   );
 }

@@ -1,7 +1,7 @@
 import { ACTION_LABELS, CHARACTERS } from '@taverna/game-content';
-import type { BlockType, CharacterId, PlayerId, PublicGameState } from '@taverna/shared';
-import { TavernButton } from '../../components/TavernButton.js';
-import { AlertIcon, CheckIcon, ClockIcon, ShieldIcon } from '../../components/Icons.js';
+import type { ActionType, BlockType, CharacterId, PlayerId, PublicGameState } from '@taverna/shared';
+import { TavernButton, TavernDivider } from '../../components/TavernButton.js';
+import { CheckIcon, CrossedSwordsIcon, HourglassIcon, ShieldIcon } from '../../components/Icons.js';
 import { useCountdown } from '../../hooks/useCountdown.js';
 import { CLIENT_ACTION_RULES } from './actionRules.js';
 
@@ -12,6 +12,31 @@ interface ReactionBarProps {
   onChallenge: () => void;
   onBlock: (blockType: BlockType, claimedCharacter: CharacterId) => void;
   onPass: () => void;
+}
+
+function getActionSubtitle(type: ActionType, targetName: string | null): string {
+  switch (type) {
+    case 'habilidade_mercador':
+      return 'Quer receber 3 moedas do tesouro.';
+    case 'habilidade_ladina':
+      return targetName ? `Quer roubar 2 moedas de ${targetName}.` : 'Quer roubar 2 moedas.';
+    case 'habilidade_assassina':
+      return targetName ? `Quer eliminar uma carta de ${targetName}.` : 'Quer eliminar uma carta.';
+    case 'habilidade_guardiao':
+      return targetName ? `Quer proteger ${targetName} contra ataques.` : 'Quer conceder proteção contra ataques.';
+    case 'habilidade_alquimista':
+      return 'Quer comprar 2 cartas e trocar em segredo.';
+    case 'habilidade_oraculo':
+      return targetName ? `Quer espiar cartas de ${targetName}.` : 'Quer espiar cartas.';
+    case 'habilidade_barbaro':
+      return targetName ? `Quer obrigar ${targetName} a revelar uma carta.` : 'Quer atacar com fúria.';
+    case 'habilidade_ilusionista':
+      return targetName ? `Quer trocar uma carta com ${targetName}.` : 'Quer trocar uma carta.';
+    case 'explorar':
+      return 'Quer receber 2 moedas do tesouro.';
+    default:
+      return targetName ? `Ação contra ${targetName}.` : `Quer executar ${ACTION_LABELS[type]}.`;
+  }
 }
 
 export function ReactionBar({
@@ -32,65 +57,82 @@ export function ReactionBar({
   const alreadyPassed = rw.passed.includes(selfId);
   const actorName = gameState.players.find((p) => p.id === pa.actor)?.nickname ?? 'Jogador';
   const targetName = pa.target
-    ? gameState.players.find((p) => p.id === pa.target)?.nickname
+    ? gameState.players.find((p) => p.id === pa.target)?.nickname ?? null
     : null;
   const blockerName = pa.block
-    ? gameState.players.find((p) => p.id === pa.block?.by)?.nickname
+    ? gameState.players.find((p) => p.id === pa.block?.by)?.nickname ?? 'Jogador'
     : null;
 
   const actionRule = CLIENT_ACTION_RULES[pa.type];
 
-  let promptTitle = '';
+  let headline = '';
+  let subtitle = '';
   if (rw.kind === 'challenge_action') {
-    const claimed = pa.claimedCharacter ? CHARACTERS[pa.claimedCharacter].title : '';
-    promptTitle = `${actorName} declarou ${ACTION_LABELS[pa.type]}${targetName ? ` contra ${targetName}` : ''} (${claimed}).`;
+    const claimed = pa.claimedCharacter ? CHARACTERS[pa.claimedCharacter].title : null;
+    headline = claimed
+      ? `${actorName} diz ser ${claimed}`
+      : `${actorName} declarou ${ACTION_LABELS[pa.type]}`;
+    subtitle = getActionSubtitle(pa.type, targetName);
   } else if (rw.kind === 'block') {
-    promptTitle = `${actorName} está executando ${ACTION_LABELS[pa.type]}${targetName ? ` contra ${targetName}` : ''}. Deseja bloquear?`;
+    headline = `${actorName} quer ${ACTION_LABELS[pa.type].toLowerCase()}`;
+    subtitle = targetName
+      ? `${getActionSubtitle(pa.type, targetName)} Deseja bloquear?`
+      : `${getActionSubtitle(pa.type, null)} Deseja bloquear?`;
   } else {
-    const blockChar = pa.block ? CHARACTERS[pa.block.claimedCharacter].title : '';
-    promptTitle = `${blockerName} declarou bloqueio usando ${blockChar}. Deseja desafiar o bloqueio?`;
+    const blockChar = pa.block ? CHARACTERS[pa.block.claimedCharacter].title : 'um personagem';
+    headline = `${blockerName} diz ser ${blockChar}`;
+    subtitle = `Quer bloquear ${ACTION_LABELS[pa.type].toLowerCase()} de ${actorName}.`;
   }
 
   return (
     <div
       role="region"
       aria-label="Janela de reação"
-      className="tavern-panel rounded-2xl border-[#E8B85C]/65 p-3.5 sm:p-4 font-ui"
+      className="mx-auto flex w-full max-w-2xl flex-col items-center px-2 text-center"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <AlertIcon size={18} className="shrink-0 text-[#E8B85C]" />
-          <p className="text-xs sm:text-sm font-semibold text-[#EAD7AD]">{promptTitle}</p>
-        </div>
+      <h2 className="font-display text-2xl sm:text-3xl lg:text-[34px] font-bold leading-tight text-[#FFF5DC] tavern-title-shadow">
+        {headline}
+      </h2>
+
+      <TavernDivider className="my-2 sm:my-2.5" />
+
+      <div className="flex flex-wrap items-center justify-center gap-2.5">
+        <p className="font-display text-sm sm:text-lg font-medium text-[#F6E4BE] tavern-title-shadow">
+          {subtitle}
+        </p>
         <span
-          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold tabular-nums ${
-            isUrgent ? 'bg-[#873C42] text-[#EAD7AD]' : 'bg-[#17110F] text-[#E8B85C]'
+          className={`inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 font-ui text-xs font-bold tabular-nums shadow-md ${
+            isUrgent
+              ? 'border-[#F08C92] bg-[#6E1E24]/95 text-[#FFF4DC] animate-pulse'
+              : 'border-[#E0AE52] bg-[#1A0E09]/92 text-[#F4D382]'
           }`}
         >
-          <ClockIcon size={13} />
+          <HourglassIcon size={13} />
           {remainingSeconds}s
         </span>
       </div>
 
       {!isEligible ? (
-        <p className="mt-2 text-xs text-[#EAD7AD]/70">
+        <p className="mt-4 rounded-xl border border-[#C6923D]/45 bg-[#190D08]/80 px-4 py-2 font-ui text-xs sm:text-sm text-[#F3E2BC]/85">
           Aguardando reação dos jogadores elegíveis...
         </p>
       ) : alreadyPassed ? (
-        <p className="mt-2 text-xs text-[#8EC07C]">
-          Você já aceitou/passou. Aguardando os demais jogadores...
+        <p className="mt-4 rounded-xl border border-[#3C8D63]/55 bg-[#152D23]/85 px-4 py-2 font-ui text-xs sm:text-sm text-[#A6DFC2]">
+          Você passou. Aguardando os demais jogadores...
         </p>
       ) : (
-        <div className="mt-3 flex flex-wrap items-center gap-2">
+        <div className="mt-4 sm:mt-5 flex flex-wrap items-center justify-center gap-3 sm:gap-4">
           {(rw.kind === 'challenge_action' || rw.kind === 'challenge_block') && (
             <TavernButton
               variant="danger"
-              size="sm"
+              size="lg"
               loading={busy}
-              icon={<AlertIcon size={15} />}
+              aria-label={rw.kind === 'challenge_block' ? 'Desafiar bloqueio' : 'Desafiar blefe'}
+              icon={<CrossedSwordsIcon size={20} />}
               onClick={onChallenge}
+              className="min-w-[156px] sm:min-w-[186px] font-display text-base sm:text-lg tracking-wide"
             >
-              {rw.kind === 'challenge_block' ? 'Desafiar bloqueio' : 'Desafiar blefe'}
+              Desafiar
             </TavernButton>
           )}
 
@@ -100,23 +142,29 @@ export function ReactionBar({
               <TavernButton
                 key={charId}
                 variant="arcane"
-                size="sm"
+                size="lg"
                 loading={busy}
-                icon={<ShieldIcon size={15} />}
+                aria-label={`Bloquear como ${CHARACTERS[charId].title}`}
+                icon={<ShieldIcon size={20} />}
                 onClick={() => onBlock(actionRule.blockType!, charId)}
+                className="min-w-[156px] sm:min-w-[186px] font-display text-base sm:text-lg tracking-wide"
               >
-                Bloquear como {CHARACTERS[charId].title}
+                {actionRule.blockableBy.length > 1
+                  ? `Bloquear (${CHARACTERS[charId].title.replace(/^[OA]\s+/, '')})`
+                  : 'Bloquear'}
               </TavernButton>
             ))}
 
           <TavernButton
             variant="success"
-            size="sm"
+            size="lg"
             loading={busy}
-            icon={<CheckIcon size={15} />}
+            aria-label="Aceitar / Passar"
+            icon={<CheckIcon size={20} />}
             onClick={onPass}
+            className="min-w-[156px] sm:min-w-[186px] font-display text-base sm:text-lg tracking-wide"
           >
-            Aceitar / Passar
+            Passar
           </TavernButton>
         </div>
       )}

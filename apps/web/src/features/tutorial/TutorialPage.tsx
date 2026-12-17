@@ -16,7 +16,9 @@ export function TutorialPage() {
       <main className="mx-auto max-w-5xl px-4 py-8">
         <div className="mb-6 flex items-center justify-between gap-3">
           <div>
-            <h1 className="font-display text-3xl font-bold text-[#E8B85C]">Como jogar A Taverna</h1>
+            <h1 className="font-display text-3xl font-bold text-[#FFF4DC] tavern-title-shadow">
+              Como jogar A Taverna
+            </h1>
             <p className="mt-1 font-ui text-sm text-[#EAD7AD]/80">
               Tudo o que você precisa para blefar, desafiar e sobreviver à mesa.
             </p>

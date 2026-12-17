@@ -21,27 +21,24 @@ export function TopNavBar() {
 
   const statusDot =
     connectionStatus === 'connected'
-      ? 'bg-[#526A49]'
+      ? 'bg-[#3C8D63]'
       : connectionStatus === 'connecting' || connectionStatus === 'reconnecting'
         ? 'bg-[#E8B85C] animate-pulse'
-        : 'bg-[#873C42]';
+        : 'bg-[#9E2B33]';
 
   return (
-    <header className="sticky top-0 z-30 border-b border-[#805031]/40 bg-[#17110F]/92 backdrop-blur-sm">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
+    <header className="sticky top-0 z-30 border-b border-[#C6923D]/40 bg-[#140B07]/88 backdrop-blur-md">
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2.5">
         <Link
           to="/"
-          className="flex items-center gap-2.5 text-[#E8B85C] hover:brightness-110"
+          className="flex items-center gap-2.5 text-[#F4D382] transition-transform hover:brightness-110"
         >
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#E8B85C]/45 bg-[#38251B] p-1">
-            <img
-              src="/assets/props/mug.png"
-              alt=""
-              className="pixel-art h-full w-full object-contain"
-              draggable={false}
-            />
-          </span>
-          <span className="font-display text-lg font-bold tracking-wide">A Taverna</span>
+          <img
+            src="/assets/logo-taverna.png"
+            alt="A Taverna"
+            className="h-11 w-auto drop-shadow-[0_3px_8px_rgba(0,0,0,0.75)]"
+            draggable={false}
+          />
         </Link>
 
         <nav className="flex items-center gap-1 sm:gap-2" aria-label="Navegação principal">
@@ -53,8 +50,8 @@ export function TopNavBar() {
                 to={item.to}
                 className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-2.5 py-1.5 font-ui text-xs sm:text-sm transition-colors ${
                   active
-                    ? 'bg-[#38251B] text-[#E8B85C] border border-[#E8B85C]/40'
-                    : 'text-[#EAD7AD]/80 hover:bg-[#38251B]/60 hover:text-[#EAD7AD]'
+                    ? 'border border-[#E3B45A]/70 bg-[#361E13] text-[#F4D382]'
+                    : 'border border-transparent text-[#F3E2BC]/85 hover:border-[#C6923D]/40 hover:bg-[#2B170F]/80 hover:text-[#F4D382]'
                 }`}
               >
                 {item.icon}
@@ -64,7 +61,7 @@ export function TopNavBar() {
           })}
 
           <div
-            className="ml-1 inline-flex items-center gap-1.5 rounded-full border border-[#805031]/45 bg-[#241812] px-2.5 py-1 font-ui text-xs text-[#EAD7AD]/85"
+            className="ml-1 inline-flex items-center gap-1.5 rounded-full border border-[#C6923D]/45 bg-[#1D100B]/90 px-2.5 py-1 font-ui text-xs text-[#F3E2BC]/85"
             title={`Estado da conexão: ${statusLabel}`}
           >
             <span className={`h-2 w-2 rounded-full ${statusDot}`} />

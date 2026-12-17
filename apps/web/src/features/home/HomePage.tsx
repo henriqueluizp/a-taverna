@@ -4,7 +4,7 @@ import { AVATARS, DIFFICULTY_DESCRIPTIONS } from '@taverna/game-content';
 import { DIFFICULTY_IDS } from '@taverna/config';
 import type { BotDifficulty, RoomSummary } from '@taverna/shared';
 import { TopNavBar } from '../../components/TopNavBar.js';
-import { TavernButton } from '../../components/TavernButton.js';
+import { TavernButton, TavernDivider } from '../../components/TavernButton.js';
 import { TavernModal } from '../../components/TavernModal.js';
 import { AvatarBadge } from '../../components/AvatarAndCard.js';
 import {
@@ -165,26 +165,13 @@ export function HomePage() {
     <div className="tavern-wood-bg relative flex min-h-screen flex-col overflow-x-hidden">
       <TopNavBar />
 
-      {/* Cenário animado de velas e brasas sutis */}
+      {/* Brasas sutis sobre o cenário da taverna */}
       {!reducedMotion && (
         <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
-          <div className="animate-candle absolute -top-24 left-1/2 h-80 w-[520px] -translate-x-1/2 rounded-full bg-[#E8B85C]/10 blur-3xl" />
-          <img
-            src="/assets/props/candle.png"
-            alt=""
-            className="pixel-art animate-candle hidden lg:block absolute bottom-6 left-8 h-20 w-auto opacity-65"
-            draggable={false}
-          />
-          <img
-            src="/assets/props/candle.png"
-            alt=""
-            className="pixel-art animate-candle hidden lg:block absolute bottom-6 right-8 h-20 w-auto opacity-65"
-            draggable={false}
-          />
           {[14, 29, 48, 66, 82].map((leftPct, i) => (
             <span
               key={leftPct}
-              className="animate-ember absolute bottom-10 h-1.5 w-1.5 rounded-full bg-[#E8B85C]/70"
+              className="animate-ember absolute bottom-10 h-1.5 w-1.5 rounded-full bg-[#F4D382]/75"
               style={{
                 left: `${leftPct}%`,
                 animationDelay: `${i * 1.1}s`,
@@ -194,46 +181,47 @@ export function HomePage() {
         </div>
       )}
 
-      <main className="relative z-10 mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center px-4 py-8 sm:py-12">
+      <main className="relative z-10 mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center px-4 py-8 sm:py-10">
         <div className="grid items-center gap-8 lg:grid-cols-[1.15fr_0.85fr]">
           {/* Coluna Esquerda: Identidade e Ações Principais */}
           <section>
-            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#E8B85C]/35 bg-[#38251B]/80 px-3.5 py-1.5 font-ui text-xs font-medium text-[#E8B85C]">
+            <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#E3B45A]/55 bg-[#1D100A]/85 px-3.5 py-1.5 font-ui text-xs font-medium text-[#F4D382] shadow">
               <SparkleIcon size={14} />
               <span>Blefe, dedução social e estratégia na rede local</span>
             </div>
 
-            <div className="flex flex-wrap items-center gap-4">
+            <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:gap-5">
               <img
                 src="/assets/logo-taverna.png"
                 alt="Brasão de A Taverna"
-                className="pixel-art h-20 w-auto shrink-0 drop-shadow-[0_6px_18px_rgba(232,184,92,0.28)]"
+                className="h-24 sm:h-28 w-auto shrink-0 drop-shadow-[0_8px_22px_rgba(0,0,0,0.85)]"
                 draggable={false}
               />
               <div>
-                <h1 className="font-display text-4xl font-bold tracking-wide text-[#E8B85C] sm:text-5xl">
+                <h1 className="font-display text-4xl font-bold tracking-wide text-[#FFF4DC] tavern-title-shadow sm:text-5xl">
                   A Taverna
                 </h1>
-                <p className="mt-1 font-ui text-sm text-[#EAD7AD]/80 sm:text-base">
+                <TavernDivider className="my-2 justify-start" />
+                <p className="font-display text-sm text-[#F3E2BC]/95 tavern-title-shadow sm:text-base">
                   Minta sem tremer, desmascare impostores e conquiste o ouro da mesa.
                 </p>
               </div>
             </div>
 
-            <p className="mt-5 max-w-xl font-ui text-sm leading-relaxed text-[#EAD7AD]/80">
+            <p className="mt-4 max-w-xl rounded-xl border border-[#C6923D]/30 bg-[#160C08]/65 px-4 py-3 font-ui text-sm leading-relaxed text-[#F3E2BC]/90 backdrop-blur-[2px]">
               Reúna de 2 a 10 jogadores no navegador pela rede local ou enfrente bots com
               personalidades e estratégias próprias — sem cadastro e sem depender de internet.
             </p>
 
             {/* Botões de Ação Principais */}
-            <div className="mt-7 grid gap-3 sm:grid-cols-2">
+            <div className="mt-6 grid gap-3 sm:grid-cols-2">
               <TavernButton
                 variant="primary"
                 size="lg"
                 icon={<BotIcon size={20} />}
                 loading={busyAction === 'quick-bots'}
                 onClick={handleQuickBots}
-                className="w-full"
+                className="w-full font-display tracking-wide"
               >
                 Jogar contra bots
               </TavernButton>
@@ -243,7 +231,7 @@ export function HomePage() {
                 size="lg"
                 icon={<PlusIcon size={20} />}
                 onClick={() => setCreateOpen(true)}
-                className="w-full"
+                className="w-full font-display tracking-wide"
               >
                 Criar sala
               </TavernButton>
@@ -253,7 +241,7 @@ export function HomePage() {
                 size="lg"
                 icon={<UsersIcon size={20} />}
                 onClick={() => setJoinOpen(true)}
-                className="w-full"
+                className="w-full font-display tracking-wide"
               >
                 Entrar em sala
               </TavernButton>
@@ -263,7 +251,7 @@ export function HomePage() {
                 size="lg"
                 icon={<RefreshIcon size={18} />}
                 onClick={openBrowseModal}
-                className="w-full"
+                className="w-full font-display tracking-wide"
               >
                 Encontrar salas
               </TavernButton>
@@ -273,21 +261,21 @@ export function HomePage() {
             <div className="mt-5 flex flex-wrap gap-2">
               <Link
                 to="/como-jogar"
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[#805031]/55 bg-[#261A13]/85 px-4 py-2 font-ui text-sm text-[#EAD7AD] hover:border-[#E8B85C] hover:text-[#E8B85C]"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[#C6923D]/55 bg-[#1D100A]/88 px-4 py-2 font-ui text-sm text-[#F3E2BC] shadow transition-colors hover:border-[#F4D382] hover:text-[#F4D382]"
               >
                 <BookIcon size={16} />
                 Como jogar
               </Link>
               <Link
                 to="/ranking"
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[#805031]/55 bg-[#261A13]/85 px-4 py-2 font-ui text-sm text-[#EAD7AD] hover:border-[#E8B85C] hover:text-[#E8B85C]"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[#C6923D]/55 bg-[#1D100A]/88 px-4 py-2 font-ui text-sm text-[#F3E2BC] shadow transition-colors hover:border-[#F4D382] hover:text-[#F4D382]"
               >
                 <TrophyIcon size={16} />
                 Ranking
               </Link>
               <Link
                 to="/configuracoes"
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[#805031]/55 bg-[#261A13]/85 px-4 py-2 font-ui text-sm text-[#EAD7AD] hover:border-[#E8B85C] hover:text-[#E8B85C]"
+                className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[#C6923D]/55 bg-[#1D100A]/88 px-4 py-2 font-ui text-sm text-[#F3E2BC] shadow transition-colors hover:border-[#F4D382] hover:text-[#F4D382]"
               >
                 <SettingsIcon size={16} />
                 Configurações
@@ -297,16 +285,16 @@ export function HomePage() {
 
           {/* Coluna Direita: Cartão de Identidade do Jogador */}
           <aside className="tavern-panel rounded-2xl p-5 sm:p-6">
-            <div className="flex items-center justify-between border-b border-[#805031]/40 pb-3">
-              <h2 className="font-display text-lg font-bold text-[#E8B85C]">Seu assento na mesa</h2>
-              <AvatarBadge avatar={avatar} name={nickname} size="md" highlight />
+            <div className="flex items-center justify-between border-b border-[#C6923D]/40 pb-3">
+              <h2 className="font-display text-lg font-bold text-[#F4D382]">Seu assento na mesa</h2>
+              <AvatarBadge avatar={avatar} name={nickname} size="lg" highlight />
             </div>
 
             <div className="mt-4 space-y-4">
               <div>
                 <label
                   htmlFor="home-nickname"
-                  className="block font-ui text-xs font-semibold uppercase tracking-wider text-[#EAD7AD]/75"
+                  className="block font-ui text-xs font-semibold uppercase tracking-wider text-[#F3E2BC]/80"
                 >
                   Apelido
                 </label>
@@ -322,7 +310,7 @@ export function HomePage() {
               </div>
 
               <div>
-                <span className="block font-ui text-xs font-semibold uppercase tracking-wider text-[#EAD7AD]/75">
+                <span className="block font-ui text-xs font-semibold uppercase tracking-wider text-[#F3E2BC]/80">
                   Avatar
                 </span>
                 <div className="mt-2 grid grid-cols-5 gap-2">
@@ -334,8 +322,8 @@ export function HomePage() {
                       aria-label={`Selecionar avatar ${av}`}
                       className={`flex items-center justify-center rounded-xl p-1 transition-transform ${
                         avatar === av
-                          ? 'bg-[#E8B85C]/20 ring-2 ring-[#E8B85C]'
-                          : 'bg-[#17110F]/50 hover:bg-[#38251B]/70'
+                          ? 'bg-[#E8B85C]/25 ring-2 ring-[#F4D382] scale-105'
+                          : 'bg-[#140B07]/60 hover:bg-[#382115]/80'
                       }`}
                     >
                       <AvatarBadge avatar={av} size="sm" />
