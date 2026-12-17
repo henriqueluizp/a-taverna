@@ -12,7 +12,7 @@
     "build": "pnpm --filter @taverna/web build && pnpm --filter @taverna/server build",
     "start": "pnpm --filter @taverna/server start",
     "test": "vitest run",
-    "test:e2e": "echo 'Playwright e2e: Fase 8' && exit 0",
+    "test:e2e": "playwright test",
     "simulate": "tsx tests/simulation/run-simulation.ts",
     "lint": "eslint .",
     "typecheck": "pnpm -r typecheck",
@@ -20,6 +20,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",
+    "@playwright/test": "^1.66.0",
     "@taverna/bot-engine": "workspace:*",
     "@taverna/config": "workspace:*",
     "@taverna/game-content": "workspace:*",

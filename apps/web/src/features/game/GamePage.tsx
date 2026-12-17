@@ -197,7 +197,7 @@ export function GamePage() {
   const activeEventDef = publicState.activeEvent ? TAVERN_EVENTS[publicState.activeEvent] : null;
 
   return (
-    <div className="tavern-wood-bg flex h-screen max-h-screen flex-col overflow-hidden">
+    <div className="tavern-wood-bg flex min-h-screen flex-col overflow-x-hidden lg:h-screen lg:max-h-screen lg:overflow-hidden">
       {/* Barra superior compacta da partida */}
       <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#805031]/45 bg-[#17110F]/95 px-3 py-2 font-ui text-xs">
         <div className="flex items-center gap-2.5">
@@ -395,7 +395,10 @@ export function GamePage() {
                 </div>
 
                 {/* Cartas secretas da mão */}
-                <div className="flex flex-wrap items-center gap-2">
+                <div
+                  aria-label="Mão de cartas secretas"
+                  className="flex flex-wrap items-center gap-2"
+                >
                   {(privateState?.hand ?? []).map((card) => (
                     <CharacterCard
                       key={card.id}

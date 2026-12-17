@@ -149,6 +149,11 @@ export async function createTavernaServer(
     cors: { origin: corsOrigin },
   });
 
+  const envBotDelayScale =
+    process.env.BOT_DELAY_SCALE !== undefined && process.env.BOT_DELAY_SCALE.trim() !== ''
+      ? Number(process.env.BOT_DELAY_SCALE)
+      : undefined;
+
   const gateway = createSocketGateway({
     io,
     logger,
@@ -157,7 +162,11 @@ export async function createTavernaServer(
     rateLimitPerSecond: options.rateLimitPerSecond,
     chatCooldownMs: options.chatCooldownMs,
     disconnectBotTakeoverMs: options.disconnectBotTakeoverMs,
-    botDelayScale: options.botDelayScale,
+    botDelayScale:
+      options.botDelayScale ??
+      (envBotDelayScale !== undefined && Number.isFinite(envBotDelayScale)
+        ? envBotDelayScale
+        : undefined),
     turnTimeoutMsOverride: options.turnTimeoutMsOverride,
     reactionTimeoutMsOverride: options.reactionTimeoutMsOverride,
     rng: options.rng,

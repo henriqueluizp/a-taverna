@@ -683,7 +683,7 @@ export function TavernTableCanvas({
         layers.table.addChild(deckCaption);
 
         // Tesouro central (sprites coin.png empilhados)
-        const coinX = cx + 44;
+        const coinX = width < 480 ? cx + 24 : cx + 44;
         const coinY = cy + 6;
         const coinTex = getRegisteredTexture('prop:coin');
         if (coinTex) {
@@ -710,13 +710,13 @@ export function TavernTableCanvas({
           text: `Rodada ${current.gameState.round}`,
           style: new TextStyle({
             fontFamily: 'Georgia, serif',
-            fontSize: 12,
+            fontSize: width < 480 ? 10.5 : 12,
             fontWeight: 'bold',
             fill: PALETTE.parchment,
           }),
         });
         roundText.anchor.set(0.5);
-        roundText.position.set(coinX + 2, coinY + 26);
+        roundText.position.set(coinX, coinY + 26);
         roundText.alpha = 0.88;
         layers.table.addChild(roundText);
 
@@ -793,15 +793,26 @@ export function TavernTableCanvas({
         }
 
         const positions = computeOpponentPositions(opponents.length, width, height);
+        const isNarrowMobile = width < 480;
         const compactSeats = opponents.length >= 6 || width < 640;
         const cardW = compactSeats ? 136 : 162;
         const cardH = compactSeats ? 82 : 92;
+        const seatScale = isNarrowMobile ? 0.78 : 1;
+        const scaledW = cardW * seatScale;
+        const scaledH = cardH * seatScale;
         const shieldTex = getRegisteredTexture('prop:shield');
 
         opponents.forEach((player, idx) => {
           const pos = positions[idx];
           if (!pos) return;
-          seatCoordsRef.current.set(player.id, { x: pos.x, y: pos.y });
+          // Em telas estreitas de celular, afasta assentos laterais para as bordas para liberar o centro da mesa
+          const adjustedX = isNarrowMobile
+            ? Math.max(scaledW / 2 + 6, Math.min(width - scaledW / 2 - 6, pos.x < width * 0.4 ? pos.x - 16 : pos.x > width * 0.6 ? pos.x + 16 : pos.x))
+            : pos.x;
+          const adjustedY = isNarrowMobile
+            ? Math.max(scaledH / 2 + 8, Math.min(height - scaledH / 2 - 8, pos.y > height * 0.42 ? pos.y + 18 : pos.y - 6))
+            : pos.y;
+          seatCoordsRef.current.set(player.id, { x: adjustedX, y: adjustedY });
 
           const isTurn = current.gameState.turnPlayer === player.id;
           const isValidTarget =
@@ -809,7 +820,8 @@ export function TavernTableCanvas({
           const isSelectedTarget = current.selectedTargetId === player.id;
 
           const seat = new Container();
-          seat.position.set(pos.x - cardW / 2, pos.y - cardH / 2);
+          seat.scale.set(seatScale);
+          seat.position.set(adjustedX - scaledW / 2, adjustedY - scaledH / 2);
 
           if (isValidTarget && current.onSelectTarget) {
             seat.eventMode = 'static';
