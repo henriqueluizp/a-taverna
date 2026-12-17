@@ -420,6 +420,31 @@
   animation: tavern-signature-aura-pulse 2.8s ease-in-out infinite;
 }
 
+/* Alerta pulsante vermelho-vinho quando o jogador local é o alvo na Janela de Reação */
+@keyframes tavern-target-alert-pulse {
+  0%,
+  100% {
+    border-color: rgba(224, 83, 94, 0.85);
+    box-shadow:
+      0 0 0 1px rgba(224, 83, 94, 0.45),
+      0 0 18px rgba(161, 38, 47, 0.55),
+      0 12px 28px rgba(0, 0, 0, 0.72);
+  }
+  50% {
+    border-color: rgba(250, 152, 160, 0.98);
+    box-shadow:
+      0 0 0 2px rgba(245, 138, 148, 0.7),
+      0 0 30px rgba(206, 46, 58, 0.82),
+      0 14px 32px rgba(0, 0, 0, 0.78);
+  }
+}
+
+.tavern-target-alert {
+  border: 2px solid rgba(224, 83, 94, 0.9);
+  background: linear-gradient(180deg, rgba(64, 17, 22, 0.84) 0%, rgba(28, 10, 12, 0.9) 100%);
+  animation: tavern-target-alert-pulse 1.5s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-ember,
   .animate-candle,
@@ -430,6 +455,7 @@
   .tavern-stat-pulse-gold,
   .tavern-stat-pulse-danger,
   .tavern-signature-aura,
+  .tavern-target-alert,
   .tavern-card-sheen::after {
     animation: none !important;
   }

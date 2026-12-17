@@ -45,6 +45,17 @@ export const CHARACTER_SHORT_LABEL: Record<CharacterId, string> = {
   ilusionista: 'Ilusionista',
 };
 
+export const CHARACTER_SHORT_POWER: Record<CharacterId, string> = {
+  mercador: '+3 moedas',
+  ladina: 'Rouba 2',
+  guardiao: 'Bloqueia / Protege',
+  assassina: 'Elimina (-3)',
+  alquimista: 'Troca 2',
+  oraculo: 'Espia 2',
+  barbaro: 'Destrói 3 (-2)',
+  ilusionista: 'Troca 1',
+};
+
 export function AvatarBadge({
   avatar,
   name,
@@ -138,6 +149,7 @@ interface CharacterCardProps {
   selected?: boolean;
   compact?: boolean;
   handMode?: boolean;
+  playable?: boolean;
   disabled?: boolean;
   onClick?: () => void;
   className?: string;
@@ -149,12 +161,14 @@ export function CharacterCard({
   selected = false,
   compact = false,
   handMode = false,
+  playable = false,
   disabled = false,
   onClick,
   className = '',
 }: CharacterCardProps) {
   const def = character ? CHARACTERS[character] : null;
   const shortLabel = character ? CHARACTER_SHORT_LABEL[character] : '';
+  const shortPower = character ? CHARACTER_SHORT_POWER[character] : '';
 
   if (handMode && def) {
     return (
@@ -162,14 +176,17 @@ export function CharacterCard({
         type="button"
         onClick={onClick}
         disabled={disabled}
+        title={playable && !revealed ? `${def.title} — clique para ver detalhes ou usar agora` : `${def.title} — ${shortPower}`}
         aria-label={`${def.name}, ${def.title}${revealed ? ' (revelada)' : ''}`}
-        className={`group relative flex w-[92px] sm:w-[126px] lg:w-[140px] flex-col overflow-hidden rounded-[10px] border-[2.5px] border-[#E7C06D] bg-[#24140C] shadow-[0_10px_24px_rgba(0,0,0,0.78),0_0_0_2px_#140A06] transition-[transform,box-shadow,filter] duration-200 ease-out ${
+        className={`group relative flex w-[96px] sm:w-[126px] lg:w-[140px] flex-col overflow-hidden rounded-[10px] border-[2.5px] border-[#E7C06D] bg-[#24140C] shadow-[0_10px_24px_rgba(0,0,0,0.78),0_0_0_2px_#140A06] transition-[transform,box-shadow,filter] duration-200 ease-out ${
           revealed
             ? 'tavern-card-revealed-flip opacity-65 grayscale-[65%] border-[#9B3B42]'
-            : 'tavern-card-sheen hover:-translate-y-4 hover:z-30 hover:border-[#FFF0B8] hover:shadow-[0_20px_36px_rgba(0,0,0,0.88),0_0_24px_rgba(244,211,130,0.52)] active:scale-[0.98]'
+            : playable
+              ? 'tavern-card-sheen border-[#FCE09A] shadow-[0_10px_24px_rgba(0,0,0,0.78),0_0_16px_rgba(244,211,130,0.38)] hover:-translate-y-4 hover:z-30 hover:border-[#FFF4C4] hover:shadow-[0_20px_36px_rgba(0,0,0,0.88),0_0_24px_rgba(244,211,130,0.62)] active:scale-[0.98]'
+              : 'tavern-card-sheen hover:-translate-y-4 hover:z-30 hover:border-[#FFF0B8] hover:shadow-[0_20px_36px_rgba(0,0,0,0.88),0_0_24px_rgba(244,211,130,0.52)] active:scale-[0.98]'
         } ${selected ? 'ring-2 ring-[#F8DF96] -translate-y-3' : ''} ${className}`}
       >
-        <div className="relative aspect-[3/3.65] w-full overflow-hidden bg-[#170D09]">
+        <div className="relative aspect-[3/3.45] w-full overflow-hidden bg-[#170D09]">
           <img
             src={`/assets/cards/${def.id}.png`}
             alt={`Ilustração de ${def.name}, ${def.title}`}
@@ -182,6 +199,11 @@ export function CharacterCard({
               {def.cost}
             </span>
           )}
+          {playable && !revealed && (
+            <span className="absolute left-1.5 top-1.5 rounded border border-[#6ED4A0]/80 bg-[#143D2C]/92 px-1.5 py-0.5 font-ui text-[9px] font-bold uppercase tracking-wide text-[#D4F9E3] shadow">
+              Usar
+            </span>
+          )}
           {revealed && (
             <div className="absolute inset-0 flex items-center justify-center bg-[#2A0B0D]/60">
               <span className="rounded border border-[#E3B45A]/70 bg-[#5C171C]/95 px-2 py-0.5 font-ui text-[10px] font-bold uppercase tracking-wider text-[#FFF1D4]">
@@ -191,10 +213,13 @@ export function CharacterCard({
           )}
         </div>
 
-        {/* Faixa de pergaminho na base com nome em fonte serifada medieval */}
-        <div className="relative flex items-center justify-center border-t-2 border-[#B38137] bg-gradient-to-b from-[#F4DFB0] via-[#E8CC93] to-[#D6B16F] px-1 py-1.5 sm:py-2 text-center shadow-[inset_0_1px_0_rgba(255,252,240,0.7)]">
-          <span className="font-display text-xs sm:text-[15px] lg:text-base font-bold leading-none tracking-wide text-[#221209]">
+        {/* Faixa de pergaminho na base com nome + resumo curto do poder */}
+        <div className="relative flex flex-col items-center justify-center border-t-2 border-[#B38137] bg-gradient-to-b from-[#F4DFB0] via-[#E8CC93] to-[#D6B16F] px-1 py-1 sm:py-1.5 text-center shadow-[inset_0_1px_0_rgba(255,252,240,0.7)]">
+          <span className="font-display text-xs sm:text-[14px] lg:text-[15px] font-bold leading-tight tracking-wide text-[#221209]">
             {shortLabel}
+          </span>
+          <span className="mt-0.5 font-ui text-[9px] sm:text-[10px] font-semibold leading-tight text-[#4D2A10]">
+            {shortPower}
           </span>
         </div>
       </button>

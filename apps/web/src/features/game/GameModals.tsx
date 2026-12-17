@@ -4,16 +4,24 @@ import { CHARACTERS } from '@taverna/game-content';
 import { TavernModal } from '../../components/TavernModal.js';
 import { TavernButton } from '../../components/TavernButton.js';
 import { AvatarBadge, CharacterCard, CharacterEmblem } from '../../components/AvatarAndCard.js';
-import { CrownIcon, EyeIcon, SparkleIcon, TrophyIcon } from '../../components/Icons.js';
+import { CrownIcon, EyeIcon, SparkleIcon, SwordIcon, TrophyIcon } from '../../components/Icons.js';
 import { CHARACTER_SIGNATURE_META } from '../../animations/tableAnimations.js';
 import type { ActiveEventBanner, FinishedMatchSummary } from '../../stores/useGameStore.js';
 import { useSettingsStore } from '../../stores/useSettingsStore.js';
 
 export function CardDetailModal({
   character,
+  canPlayNow = false,
+  playDisabledReason,
+  busy = false,
+  onPlayAbility,
   onClose,
 }: {
   character: CharacterId | null;
+  canPlayNow?: boolean;
+  playDisabledReason?: string;
+  busy?: boolean;
+  onPlayAbility?: () => void;
   onClose: () => void;
 }) {
   const reducedMotion = useSettingsStore((s) => s.reducedMotion);
@@ -73,9 +81,28 @@ export function CardDetailModal({
           <p className="mt-1 leading-relaxed text-[#F3E2BC]/90">{sig.description}</p>
         </div>
 
-        <TavernButton variant="primary" onClick={onClose} className="w-full">
-          Entendi
-        </TavernButton>
+        {onPlayAbility ? (
+          <div className="flex w-full flex-col gap-2">
+            <TavernButton
+              variant="primary"
+              loading={busy}
+              disabled={!canPlayNow || busy}
+              title={playDisabledReason}
+              icon={<SwordIcon size={16} />}
+              onClick={onPlayAbility}
+              className="w-full"
+            >
+              {canPlayNow ? 'Usar habilidade agora' : playDisabledReason ?? 'Usar habilidade agora'}
+            </TavernButton>
+            <TavernButton variant="secondary" onClick={onClose} className="w-full">
+              Entendi
+            </TavernButton>
+          </div>
+        ) : (
+          <TavernButton variant="primary" onClick={onClose} className="w-full">
+            Entendi
+          </TavernButton>
+        )}
       </div>
     </TavernModal>
   );

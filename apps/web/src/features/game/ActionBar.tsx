@@ -2,7 +2,14 @@ import { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { BASIC_ACTIONS, CHARACTERS } from '@taverna/game-content';
 import { GAME_CONFIG } from '@taverna/config';
-import type { ActionType, PlayerId, PublicGameState, PublicPlayer } from '@taverna/shared';
+import type {
+  ActionType,
+  CardView,
+  CharacterId,
+  PlayerId,
+  PublicGameState,
+  PublicPlayer,
+} from '@taverna/shared';
 import { TavernButton, TavernDivider } from '../../components/TavernButton.js';
 import { CharacterEmblem } from '../../components/AvatarAndCard.js';
 import { AlertIcon, CoinIcon, SparkleIcon, SwordIcon } from '../../components/Icons.js';
@@ -12,6 +19,7 @@ import { CLIENT_ACTION_RULES, getClientActionCost } from './actionRules.js';
 interface ActionBarProps {
   gameState: PublicGameState;
   selfPlayer: PublicPlayer;
+  hand: CardView[];
   busy: boolean;
   pendingActionType: ActionType | null;
   onStartSelectTarget: (type: ActionType) => void;
@@ -19,9 +27,56 @@ interface ActionBarProps {
   onExecuteAction: (type: ActionType, target?: PlayerId) => void;
 }
 
+function getBasicActionShortDesc(
+  id: keyof typeof BASIC_ACTIONS,
+  activeEvent: PublicGameState['activeEvent'],
+): string {
+  switch (id) {
+    case 'trabalhar':
+      return activeEvent === 'festival_medieval'
+        ? '+2 moedas · Festival'
+        : '+1 moeda · seguro';
+    case 'explorar':
+      return '+2 moedas · Guardião bloqueia';
+    case 'contratar_mercenario':
+      return '-7 moedas → alvo perde 1 carta';
+    case 'comprar_informacao':
+      return '-3 moedas → vê 1 carta';
+    case 'apostar_sorte':
+      return 'Usa ficha · +3/+2 ou -1/-2';
+  }
+}
+
+function getCharacterShortDesc(
+  id: CharacterId,
+  activeEvent: PublicGameState['activeEvent'],
+): string {
+  switch (id) {
+    case 'mercador':
+      return '+3 moedas · bloqueia roubo';
+    case 'ladina':
+      return 'Rouba 2 moedas · bloqueia roubo';
+    case 'guardiao':
+      return '+1 moeda e protege · bloqueia';
+    case 'assassina':
+      return activeEvent === 'cacadores_recompensa'
+        ? '-2 moedas → alvo perde 1 carta'
+        : '-3 moedas → alvo perde 1 carta';
+    case 'alquimista':
+      return 'Compra 2 e devolve 2 cartas';
+    case 'oraculo':
+      return 'Espia até 2 cartas do alvo';
+    case 'barbaro':
+      return '-2 moedas → destrói até 3 do alvo';
+    case 'ilusionista':
+      return 'Troca 1 carta com o alvo';
+  }
+}
+
 export function ActionBar({
   gameState,
   selfPlayer,
+  hand,
   busy,
   pendingActionType,
   onStartSelectTarget,
@@ -30,6 +85,25 @@ export function ActionBar({
 }: ActionBarProps) {
   const [section, setSection] = useState<'basicas' | 'habilidades'>('basicas');
   const reducedMotion = useSettingsStore((s) => s.reducedMotion);
+
+  const ownedCharacters = useMemo(() => {
+    const owned = new Set<CharacterId>();
+    for (const card of hand) {
+      if (!card.revealed && card.character) {
+        owned.add(card.character);
+      }
+    }
+    return owned;
+  }, [hand]);
+
+  const orderedCharacters = useMemo(() => {
+    const all = Object.values(CHARACTERS);
+    return [...all].sort((a, b) => {
+      const aOwned = ownedCharacters.has(a.id) ? 0 : 1;
+      const bOwned = ownedCharacters.has(b.id) ? 0 : 1;
+      return aOwned - bOwned;
+    });
+  }, [ownedCharacters]);
 
   const isMyTurn =
     gameState.phase === 'action_declaration' &&
@@ -107,7 +181,8 @@ export function ActionBar({
                 loading={busy}
                 onClick={() => onExecuteAction(pendingActionType, opp.id)}
               >
-                {opp.nickname} ({opp.coins} moedas • {opp.influence} inf.)
+                {opp.nickname} ({opp.coins} moedas • {opp.influence}{' '}
+                {opp.influence === 1 ? 'carta' : 'cartas'})
               </TavernButton>
             ))}
           </div>
@@ -199,10 +274,8 @@ export function ActionBar({
                         </span>
                       )}
                     </div>
-                    <span className="mt-1 line-clamp-2 text-[10px] leading-tight text-[#EAD7AD]/78">
-                      {act.id === 'trabalhar' && activeEvent === 'festival_medieval'
-                        ? 'Festival: recebe 2 moedas!'
-                        : act.description}
+                    <span className="mt-1 text-[10px] leading-snug text-[#EAD7AD]/88">
+                      {getBasicActionShortDesc(act.id, activeEvent)}
                     </span>
                   </button>
                 );
@@ -217,9 +290,10 @@ export function ActionBar({
               transition={{ duration: reducedMotion ? 0 : 0.14, ease: 'easeOut' }}
               className="grid grid-cols-2 gap-1.5 sm:grid-cols-4"
             >
-              {Object.values(CHARACTERS).map((ch) => {
+              {orderedCharacters.map((ch) => {
                 const { disabled, reason } = checkDisabled(ch.actionType);
                 const cost = getClientActionCost(ch.actionType, activeEvent);
+                const hasCard = ownedCharacters.has(ch.id);
                 return (
                   <button
                     key={ch.id}
@@ -227,25 +301,44 @@ export function ActionBar({
                     disabled={disabled || busy}
                     title={reason ?? ch.ability}
                     onClick={() => handleActionClick(ch.actionType)}
-                    className="flex min-h-[56px] flex-col justify-between rounded-xl border border-[#B98637]/60 bg-gradient-to-b from-[#331D13]/92 to-[#1E100A]/95 p-2 text-left text-[#F3E2BC] transition-[transform,border-color,filter] duration-150 hover:border-[#F4D382] hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40"
+                    className={`flex min-h-[62px] flex-col justify-between rounded-xl border p-2 text-left text-[#F3E2BC] transition-[transform,border-color,filter] duration-150 hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40 ${
+                      hasCard
+                        ? 'border-[#F4D382] bg-gradient-to-b from-[#3E2815]/95 to-[#22130A]/95 shadow-[0_0_12px_rgba(244,211,130,0.22)] hover:border-[#FFF0B8]'
+                        : 'border-[#B98637]/50 bg-gradient-to-b from-[#301B12]/90 to-[#1D0F0A]/95 hover:border-[#E8B85C]'
+                    }`}
                   >
-                    <div className="flex items-center justify-between gap-1">
+                    <div className="flex items-start justify-between gap-1">
                       <span className="inline-flex items-center gap-1 font-display text-xs font-bold leading-tight text-[#FFF2D4]">
                         <span style={{ color: ch.palette[0] }}>
                           <CharacterEmblem character={ch.id} size={13} />
                         </span>
                         {ch.title}
                       </span>
-                      {cost > 0 && (
-                        <span className="inline-flex shrink-0 items-center gap-0.5 rounded bg-[#140B07]/90 px-1.5 py-0.5 font-ui text-[10px] font-bold text-[#F4D382] tabular-nums">
-                          <CoinIcon size={10} />
-                          {cost}
+                      <div className="flex shrink-0 items-center gap-1">
+                        {cost > 0 && (
+                          <span className="inline-flex items-center gap-0.5 rounded bg-[#140B07]/90 px-1 py-0.5 font-ui text-[10px] font-bold text-[#F4D382] tabular-nums">
+                            <CoinIcon size={10} />
+                            {cost}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+
+                    <span className="mt-1 text-[10px] leading-snug text-[#EAD7AD]/88">
+                      {getCharacterShortDesc(ch.id, activeEvent)}
+                    </span>
+
+                    <div className="mt-1.5 flex items-center justify-between gap-1">
+                      {hasCard ? (
+                        <span className="inline-flex items-center rounded-md border border-[#6ED4A0]/70 bg-[#174231] px-1.5 py-0.5 font-ui text-[9px] font-bold uppercase tracking-wide text-[#C8F7DC]">
+                          Você tem
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center rounded-md border border-[#C96B73]/55 bg-[#4D171C]/85 px-1.5 py-0.5 font-ui text-[9px] font-semibold uppercase tracking-wide text-[#F6C8CC]">
+                          Blefe
                         </span>
                       )}
                     </div>
-                    <span className="mt-1 line-clamp-2 text-[10px] leading-tight text-[#EAD7AD]/78">
-                      {ch.ability}
-                    </span>
                   </button>
                 );
               })}

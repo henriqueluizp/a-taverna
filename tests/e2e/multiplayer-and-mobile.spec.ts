@@ -200,7 +200,7 @@ test.describe('Multiplayer real (múltiplos BrowserContext), privacidade, rankin
           // Se já estamos na tela de seleção de alvo
           const targetButtons = p
             .locator('button')
-            .filter({ hasText: /\(\d+ moedas • \d+ inf\.\)/ });
+            .filter({ hasText: /\(\d+ moedas • \d+ cartas?\)/ });
           if ((await targetButtons.count()) > 0 && (await targetButtons.first().isVisible())) {
             await targetButtons.first().click();
             await p.waitForTimeout(60);
@@ -242,7 +242,7 @@ test.describe('Multiplayer real (múltiplos BrowserContext), privacidade, rankin
           const assassinBtn = p
             .locator('button')
             .filter({ hasText: /A Assassina/ })
-            .filter({ hasText: /perder uma influência/ })
+            .filter({ hasText: /alvo perde 1 carta/ })
             .first();
           if (
             (await assassinBtn.isVisible().catch(() => false)) &&
@@ -256,7 +256,7 @@ test.describe('Multiplayer real (múltiplos BrowserContext), privacidade, rankin
           const merchantBtn = p
             .locator('button')
             .filter({ hasText: /O Mercador/ })
-            .filter({ hasText: /tesouro/ })
+            .filter({ hasText: /\+3 moedas/ })
             .first();
           if (
             (await merchantBtn.isVisible().catch(() => false)) &&

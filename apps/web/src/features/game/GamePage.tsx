@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { AnimatePresence, motion } from 'motion/react';
-import { TAVERN_EVENTS } from '@taverna/game-content';
+import { CHARACTERS, TAVERN_EVENTS } from '@taverna/game-content';
+import { GAME_CONFIG } from '@taverna/config';
 import type { ActionType, BlockType, CharacterId, PlayerId, PublicPlayer } from '@taverna/shared';
 import { TavernTableCanvas } from '../../rendering/TavernTableCanvas.js';
 import { AVATAR_META, CharacterCard } from '../../components/AvatarAndCard.js';
@@ -37,6 +38,7 @@ import { ActionBar } from './ActionBar.js';
 import { ReactionBar } from './ReactionBar.js';
 import { ChoiceModal } from './ChoiceModal.js';
 import { GameSidePanel } from './GameSidePanel.js';
+import { CLIENT_ACTION_RULES, getClientActionCost } from './actionRules.js';
 import {
   CardDetailModal,
   EventBannerModal,
@@ -191,7 +193,7 @@ function OpponentSeat({
             <span className="rounded border border-[#D48A44]/55 bg-[#2A140C]/90 px-1 text-[#F4C27A] tabular-nums">
               <AnimatedStatValue
                 value={player.suspicion}
-                prefix="Susp. "
+                prefix="Suspeita "
                 toneMode="suspicion"
                 reducedMotion={reducedMotion}
               />
@@ -291,7 +293,10 @@ export function GamePage() {
 
   const [busy, setBusy] = useState(false);
   const [pendingActionType, setPendingActionType] = useState<ActionType | null>(null);
-  const [inspectCard, setInspectCard] = useState<CharacterId | null>(null);
+  const [inspectCard, setInspectCard] = useState<{
+    character: CharacterId;
+    revealed: boolean;
+  } | null>(null);
   const [drawerTab, setDrawerTab] = useState<'chat' | 'historico' | null>(null);
   const [quickSettingsOpen, setQuickSettingsOpen] = useState(false);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
@@ -467,6 +472,24 @@ export function GamePage() {
     !selfPlayer?.eliminated;
   const compactOpponents = opponents.length >= 6;
   const handCards = privateState?.hand ?? [];
+  const mustHireMercenary = Boolean(
+    selfPlayer && selfPlayer.coins >= GAME_CONFIG.mercenaryMandatoryCoins,
+  );
+  const recentHistory = publicState.history.slice(-3);
+
+  const inspectPlayInfo = (() => {
+    if (!inspectCard || inspectCard.revealed || !isMyActionTurn || mustHireMercenary || !selfPlayer) {
+      return null;
+    }
+    const actionType = CHARACTERS[inspectCard.character].actionType;
+    const cost = getClientActionCost(actionType, publicState.activeEvent);
+    const canAfford = selfPlayer.coins >= cost;
+    return {
+      actionType,
+      canPlayNow: canAfford,
+      playDisabledReason: canAfford ? undefined : `Requer ${cost} moedas`,
+    };
+  })();
 
   return (
     <div
@@ -638,6 +661,7 @@ export function GamePage() {
               <ReactionBar
                 gameState={publicState}
                 selfId={selfId}
+                hand={handCards}
                 busy={busy}
                 onChallenge={() => void handleChallenge()}
                 onBlock={(bt, ch) => void handleBlock(bt, ch)}
@@ -656,6 +680,7 @@ export function GamePage() {
               <ActionBar
                 gameState={publicState}
                 selfPlayer={selfPlayer}
+                hand={handCards}
                 busy={busy}
                 pendingActionType={pendingActionType}
                 onStartSelectTarget={(type) => setPendingActionType(type)}
@@ -743,10 +768,14 @@ export function GamePage() {
                   />
                 </span>
 
-                <div className="flex items-center gap-2 text-[11px] text-[#F3E2BC]/80">
+                <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#F3E2BC]/85">
                   <span
-                    className="inline-flex items-center gap-0.5"
-                    title={selfPlayer.luckToken ? 'Ficha de sorte disponível' : 'Ficha de sorte já utilizada'}
+                    className="inline-flex items-center gap-1"
+                    title={
+                      selfPlayer.luckToken
+                        ? 'Ficha de sorte disponível (use em Apostar a sorte)'
+                        : 'Ficha de sorte já utilizada'
+                    }
                   >
                     <img
                       src="/assets/props/luck-token.png"
@@ -756,17 +785,22 @@ export function GamePage() {
                       }`}
                       draggable={false}
                     />
-                    {selfPlayer.luckToken ? '1' : '0'}
+                    <span>Sorte: {selfPlayer.luckToken ? '1' : '0'}</span>
                   </span>
 
-                  <span title={`Nível de suspeita: ${selfPlayer.suspicion}/100`}>
-                    <AnimatedStatValue
-                      value={selfPlayer.suspicion}
-                      prefix="S:"
-                      toneMode="suspicion"
-                      reducedMotion={reducedMotion}
-                    />
-                  </span>
+                  {selfPlayer.suspicion > 0 && (
+                    <span
+                      className="rounded border border-[#D48A44]/65 bg-[#3B1B10]/95 px-1.5 py-0.5 text-[10px] font-semibold text-[#F8C97E]"
+                      title={`Nível de suspeita: ${selfPlayer.suspicion}/100`}
+                    >
+                      <AnimatedStatValue
+                        value={selfPlayer.suspicion}
+                        prefix="Suspeita "
+                        toneMode="suspicion"
+                        reducedMotion={reducedMotion}
+                      />
+                    </span>
+                  )}
                 </div>
               </div>
 
@@ -826,8 +860,22 @@ export function GamePage() {
                   character={card.character}
                   revealed={card.revealed}
                   handMode
+                  playable={Boolean(
+                    isMyActionTurn &&
+                      !mustHireMercenary &&
+                      !card.revealed &&
+                      card.character &&
+                      selfPlayer &&
+                      selfPlayer.coins >=
+                        getClientActionCost(
+                          CHARACTERS[card.character].actionType,
+                          publicState.activeEvent,
+                        ),
+                  )}
                   onClick={() => {
-                    if (card.character) setInspectCard(card.character);
+                    if (card.character) {
+                      setInspectCard({ character: card.character, revealed: card.revealed });
+                    }
                   }}
                 />
               </motion.div>
@@ -835,36 +883,75 @@ export function GamePage() {
           })}
         </div>
 
-        {/* Canto Inferior Direito: Botões quadrados ornamentados Chat e Histórico */}
-        <div className="flex items-center gap-2.5 self-end">
-          <button
-            type="button"
-            onClick={() => openDrawer('chat')}
-            aria-label="Abrir chat da mesa"
-            title="Chat da mesa"
-            className={`tavern-icon-btn relative flex h-12 w-12 items-center justify-center rounded-xl ${
-              drawerTab === 'chat' ? 'ring-2 ring-[#F8DF96]' : ''
-            }`}
-          >
-            <ChatIcon size={21} />
-            {unreadCount > 0 && (
-              <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-[20px] items-center justify-center rounded-full border border-[#F8DF96] bg-[#8E1F27] px-1 font-ui text-[10px] font-bold text-[#FFF4DC] tabular-nums shadow">
-                {unreadCount}
-              </span>
-            )}
-          </button>
-
+        {/* Canto Inferior Direito: Mini-feed das últimas 3 jogadas + Chat e Histórico */}
+        <div className="flex w-full sm:w-auto flex-col items-stretch sm:items-end gap-2 self-end">
           <button
             type="button"
             onClick={() => openDrawer('historico')}
-            aria-label="Abrir histórico de jogadas"
-            title="Histórico de jogadas"
-            className={`tavern-icon-btn flex h-12 w-12 items-center justify-center rounded-xl ${
-              drawerTab === 'historico' ? 'ring-2 ring-[#F8DF96]' : ''
-            }`}
+            aria-label="Últimas jogadas — clique para abrir histórico completo"
+            title="Abrir histórico completo de jogadas"
+            className="w-full sm:w-60 lg:w-64 rounded-xl border border-[#C6923D]/45 bg-[#160B07]/76 px-2.5 py-1.5 text-left font-ui shadow-[0_6px_16px_rgba(0,0,0,0.55)] backdrop-blur-[2px] transition-colors hover:border-[#F4D382]/80 hover:bg-[#1E100A]/88"
           >
-            <HistoryIcon size={21} />
+            <div className="mb-1 flex items-center justify-between gap-2 text-[10px] font-semibold uppercase tracking-wider text-[#F4D382]/90">
+              <span className="inline-flex items-center gap-1">
+                <HistoryIcon size={11} />
+                Últimas jogadas
+              </span>
+              <span className="text-[9px] font-normal normal-case text-[#EAD7AD]/65">
+                Ver tudo
+              </span>
+            </div>
+            {recentHistory.length === 0 ? (
+              <p className="truncate text-[11px] text-[#EAD7AD]/65">
+                Aguardando a primeira jogada...
+              </p>
+            ) : (
+              <ul className="space-y-0.5">
+                {recentHistory.map((entry) => (
+                  <li
+                    key={entry.seq}
+                    className="truncate text-[11px] leading-snug text-[#F3E2BC]/88"
+                  >
+                    <span className="mr-1 font-mono text-[9px] text-[#E8B85C]/70 tabular-nums">
+                      #{entry.seq}
+                    </span>
+                    {entry.text}
+                  </li>
+                ))}
+              </ul>
+            )}
           </button>
+
+          <div className="flex items-center justify-end gap-2.5">
+            <button
+              type="button"
+              onClick={() => openDrawer('chat')}
+              aria-label="Abrir chat da mesa"
+              title="Chat da mesa"
+              className={`tavern-icon-btn relative flex h-12 w-12 items-center justify-center rounded-xl ${
+                drawerTab === 'chat' ? 'ring-2 ring-[#F8DF96]' : ''
+              }`}
+            >
+              <ChatIcon size={21} />
+              {unreadCount > 0 && (
+                <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-[20px] items-center justify-center rounded-full border border-[#F8DF96] bg-[#8E1F27] px-1 font-ui text-[10px] font-bold text-[#FFF4DC] tabular-nums shadow">
+                  {unreadCount}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => openDrawer('historico')}
+              aria-label="Abrir histórico de jogadas"
+              title="Histórico de jogadas"
+              className={`tavern-icon-btn flex h-12 w-12 items-center justify-center rounded-xl ${
+                drawerTab === 'historico' ? 'ring-2 ring-[#F8DF96]' : ''
+              }`}
+            >
+              <HistoryIcon size={21} />
+            </button>
+          </div>
         </div>
       </footer>
 
@@ -975,7 +1062,26 @@ export function GamePage() {
         onConfirm={(ids) => void handleChooseCards(ids)}
       />
 
-      <CardDetailModal character={inspectCard} onClose={() => setInspectCard(null)} />
+      <CardDetailModal
+        character={inspectCard?.character ?? null}
+        canPlayNow={inspectPlayInfo?.canPlayNow}
+        playDisabledReason={inspectPlayInfo?.playDisabledReason}
+        busy={busy}
+        onPlayAbility={
+          inspectPlayInfo
+            ? () => {
+                const rule = CLIENT_ACTION_RULES[inspectPlayInfo.actionType];
+                setInspectCard(null);
+                if (rule.requiresTarget) {
+                  setPendingActionType(inspectPlayInfo.actionType);
+                } else {
+                  void executeAction(inspectPlayInfo.actionType);
+                }
+              }
+            : undefined
+        }
+        onClose={() => setInspectCard(null)}
+      />
 
       <KnowledgeModal
         items={latestKnowledge}
