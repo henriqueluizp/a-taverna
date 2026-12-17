@@ -43,6 +43,7 @@ export async function createTestHarness(
   const server = await createTavernaServer({
     host: '127.0.0.1',
     port: 0,
+    databasePath: ':memory:',
     logLevel: 'silent',
     staticDir: false,
     botDelayScale: 0,

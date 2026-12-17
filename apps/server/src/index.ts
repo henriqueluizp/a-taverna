@@ -2,6 +2,32 @@ import { createTavernaServer } from './server.js';
 
 export { createTavernaServer, type TavernaServerInstance, type TavernaServerOptions } from './server.js';
 export {
+  openDatabase,
+  resolveDatabasePath,
+  runMigrations,
+  MIGRATIONS,
+  schema,
+  type AppliedMigration,
+  type DatabaseHandle,
+  type MigrationDefinition,
+  type TavernaDatabase,
+} from './database/index.js';
+export {
+  SqliteMatchPersistenceHooks,
+  SqliteMatchRepository,
+  SqliteSessionRepository,
+  normalizeRankingScope,
+  sanitizePublicEngineEvent,
+  type MatchHistorySummary,
+  type MatchPlayerSummary,
+  type PlayerCategoryStats,
+  type PlayerProfileResponse,
+  type RankingEntryDetail,
+  type RankingScope,
+  type StatsCategory,
+  type UnlockedAchievementRecord,
+} from './repositories/index.js';
+export {
   detectLanInterfaces,
   formatStartupBanner,
   getNetworkSummary,

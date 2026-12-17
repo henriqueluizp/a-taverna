@@ -1,21 +1,28 @@
 import type { EngineEvent, EnginePlayerConfig } from '@taverna/game-engine';
-import type { MatchStats, PlayerId, RoomCode } from '@taverna/shared';
+import type { GameMode, MatchStats, PlayerId, PublicGameState, RoomCode } from '@taverna/shared';
 
 /**
- * Hooks opcionais para a Fase 7 plugar persistência SQLite/Drizzle sem alterar o fluxo do servidor.
+ * Hooks para persistência SQLite/Drizzle (Fase 7) sem alterar o fluxo do motor.
  */
 export interface MatchPersistenceHooks {
   onMatchStarted?(info: {
     roomCode: RoomCode;
+    mode?: GameMode;
     players: EnginePlayerConfig[];
     startedAt: number;
   }): void | Promise<void>;
-  onMatchEvent?(info: { roomCode: RoomCode; event: EngineEvent }): void | Promise<void>;
+  onMatchEvent?(info: {
+    roomCode: RoomCode;
+    event: EngineEvent;
+    publicState?: PublicGameState;
+  }): void | Promise<void>;
   onMatchFinished?(info: {
     roomCode: RoomCode;
     winner: PlayerId;
     durationSeconds: number;
     stats: Record<PlayerId, MatchStats>;
     players: EnginePlayerConfig[];
+    publicState?: PublicGameState;
+    finishedAt?: number;
   }): void | Promise<void>;
 }

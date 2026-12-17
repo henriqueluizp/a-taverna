@@ -1,0 +1,13 @@
+node_modules
+dist
+coverage
+data
+*.db
+*.db-wal
+*.db-shm
+.env
+.git
+.DS_Store
+playwright-report
+test-results
+*.log

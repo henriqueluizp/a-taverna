@@ -3,6 +3,7 @@ dist
 coverage
 .env
 *.log
+data/
 apps/server/data/*.db*
 playwright-report
 test-results

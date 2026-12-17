@@ -1,15 +1,22 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import Fastify, { type FastifyInstance } from 'fastify';
 import cors from '@fastify/cors';
 import type { Logger } from 'pino';
 import { Server as SocketIOServer } from 'socket.io';
 import { GAME_CONFIG } from '@taverna/config';
 import type { RandomGenerator } from '@taverna/shared';
+import { openDatabase, type DatabaseHandle } from './database/connection.js';
 import { registerHttpRoutes } from './infrastructure/http.js';
 import { createLogger } from './infrastructure/logger.js';
 import { formatStartupBanner, getNetworkSummary } from './infrastructure/network.js';
 import type { MatchPersistenceHooks } from './matches/types.js';
+import {
+  SqliteMatchRepository,
+  SqliteSessionRepository,
+} from './repositories/index.js';
 import { RoomManager } from './rooms/roomManager.js';
-import { generateSecureToken } from './security/crypto.js';
+import { generateSecureToken, hashToken } from './security/crypto.js';
 import { SessionManager, type SessionRepository } from './sessions/sessionManager.js';
 import { createSocketGateway, type SocketGateway } from './sockets/gateway.js';
 
@@ -19,6 +26,7 @@ export interface TavernaServerOptions {
   hostIp?: string;
   corsOrigin?: string | string[] | boolean;
   sessionSecret?: string;
+  databasePath?: string;
   logLevel?: string;
   staticDir?: string | false;
   rateLimitPerSecond?: number;
@@ -38,6 +46,8 @@ export interface TavernaServerInstance {
   readonly app: FastifyInstance;
   readonly io: SocketIOServer;
   readonly logger: Logger;
+  readonly dbHandle: DatabaseHandle;
+  readonly matchRepository: SqliteMatchRepository;
   readonly roomManager: RoomManager;
   readonly sessionManager: SessionManager;
   readonly gateway: SocketGateway;
@@ -66,6 +76,30 @@ function resolveCorsOrigin(
   return list.length === 1 ? list[0]! : list;
 }
 
+function resolveSessionSecret(explicit: string | undefined, dbPath: string): string {
+  if (explicit && explicit.trim()) return explicit.trim();
+  const envSecret = process.env.SESSION_SECRET?.trim();
+  if (envSecret && envSecret !== 'troque-me') return envSecret;
+
+  if (dbPath === ':memory:') {
+    return generateSecureToken(32);
+  }
+
+  // Persiste segredo local junto ao banco para manter identidade entre reinicializações
+  const secretPath = path.join(path.dirname(dbPath), '.session-secret');
+  try {
+    if (fs.existsSync(secretPath)) {
+      const existing = fs.readFileSync(secretPath, 'utf8').trim();
+      if (existing.length >= 32) return existing;
+    }
+    const generated = generateSecureToken(32);
+    fs.writeFileSync(secretPath, generated, { encoding: 'utf8', mode: 0o600 });
+    return generated;
+  } catch {
+    return generateSecureToken(32);
+  }
+}
+
 export async function createTavernaServer(
   options: TavernaServerOptions = {},
 ): Promise<TavernaServerInstance> {
@@ -73,16 +107,21 @@ export async function createTavernaServer(
   const configuredPort = options.port ?? Number(process.env.PORT ?? 3000);
   const hostIp = options.hostIp ?? process.env.HOST_IP;
   const corsOrigin = resolveCorsOrigin(options.corsOrigin);
-  const sessionSecret =
-    options.sessionSecret ?? process.env.SESSION_SECRET ?? generateSecureToken(32);
+
+  const dbHandle = openDatabase(options.databasePath);
+  const sessionSecret = resolveSessionSecret(options.sessionSecret, dbHandle.path);
 
   const logger = createLogger(options.logLevel);
   const app = Fastify({ logger: false });
   await app.register(cors, { origin: corsOrigin });
 
+  const sessionRepository = options.sessionRepository ?? new SqliteSessionRepository(dbHandle);
+  const matchRepository = new SqliteMatchRepository(dbHandle);
+  const matchHooks = options.matchHooks ?? matchRepository.createPersistenceHooks();
+
   const sessionManager = new SessionManager({
     secret: sessionSecret,
-    repository: options.sessionRepository,
+    repository: sessionRepository,
   });
   const roomManager = new RoomManager({
     secret: sessionSecret,
@@ -101,6 +140,8 @@ export async function createTavernaServer(
     hostIp,
     getStats,
     listPublicRooms: () => roomManager.listPublicRooms(),
+    matchRepository,
+    hashDeviceToken: (token) => hashToken(token, sessionSecret),
     staticDir: options.staticDir,
   });
 
@@ -120,7 +161,7 @@ export async function createTavernaServer(
     turnTimeoutMsOverride: options.turnTimeoutMsOverride,
     reactionTimeoutMsOverride: options.reactionTimeoutMsOverride,
     rng: options.rng,
-    matchHooks: options.matchHooks,
+    matchHooks,
   });
 
   const idleCleanupMs =
@@ -139,6 +180,8 @@ export async function createTavernaServer(
     app,
     io,
     logger,
+    dbHandle,
+    matchRepository,
     roomManager,
     sessionManager,
     gateway,
@@ -172,6 +215,7 @@ export async function createTavernaServer(
       gateway.dispose();
       await io.close();
       await app.close();
+      dbHandle.close();
     },
   };
 }

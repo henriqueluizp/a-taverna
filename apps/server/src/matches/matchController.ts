@@ -62,6 +62,7 @@ export class MatchController {
   private readonly rng: RandomGenerator;
   private readonly hooks?: MatchPersistenceHooks;
   private readonly chatEnabled: boolean;
+  private readonly mode: RoomRecord['settings']['mode'];
   private readonly turnSeconds: number;
   private readonly reactionSeconds: number;
   private readonly maxDurationMinutes: number;
@@ -86,6 +87,7 @@ export class MatchController {
     this.rng = options.rng ?? createCryptoRng();
     this.hooks = options.hooks;
     this.chatEnabled = room.settings.chatEnabled;
+    this.mode = room.settings.mode;
     this.turnSeconds = room.settings.turnSeconds;
     this.reactionSeconds = room.settings.reactionSeconds;
     this.maxDurationMinutes = room.settings.maxDurationMinutes;
@@ -136,6 +138,7 @@ export class MatchController {
 
     void this.hooks?.onMatchStarted?.({
       roomCode: this.roomCode,
+      mode: this.mode,
       players: this.playerConfigs,
       startedAt: Date.now(),
     });
@@ -349,8 +352,9 @@ export class MatchController {
   }
 
   private emitEngineEvents(events: EngineEvent[]): void {
+    const publicState = this.engine.getPublicState();
     for (const event of events) {
-      void this.hooks?.onMatchEvent?.({ roomCode: this.roomCode, event });
+      void this.hooks?.onMatchEvent?.({ roomCode: this.roomCode, event, publicState });
 
       switch (event.kind) {
         case 'turn-started':
@@ -428,6 +432,7 @@ export class MatchController {
             durationSeconds: event.durationSeconds,
             stats: event.stats,
             players: this.playerConfigs,
+            publicState,
           });
           break;
       }
