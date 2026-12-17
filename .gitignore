@@ -8,3 +8,5 @@ apps/server/data/*.db*
 playwright-report
 test-results
 .DS_Store
+.agents/
+.gemini/
