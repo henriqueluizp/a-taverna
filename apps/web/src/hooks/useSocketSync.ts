@@ -9,7 +9,7 @@ import { useGameStore } from '../stores/useGameStore.js';
 import { useChatStore } from '../stores/useChatStore.js';
 import { useToastStore } from '../stores/useToastStore.js';
 import { soundManager } from '../audio/soundManager.js';
-import { useTableFxStore } from '../animations/tableAnimations.js';
+import { actionTypeToCharacterId, useTableFxStore } from '../animations/tableAnimations.js';
 
 export function useSocketSync() {
   const navigate = useNavigate();
@@ -17,6 +17,7 @@ export function useSocketSync() {
 
   useEffect(() => {
     const socket = getSocket();
+    let lastBlockSignatureKey = '';
 
     const tryResumeSession = async () => {
       const token = useSessionStore.getState().sessionToken;
@@ -119,6 +120,29 @@ export function useSocketSync() {
         return;
       }
 
+      // Declaração de bloqueio com personagem reivindicado -> assinatura visual do defensor
+      const nextBlock = next.pendingAction?.block;
+      const prevBlock = prev.pendingAction?.block;
+      if (
+        nextBlock &&
+        (prevBlock?.by !== nextBlock.by ||
+          prevBlock?.claimedCharacter !== nextBlock.claimedCharacter)
+      ) {
+        const key = `${next.round}:${next.pendingAction?.actor ?? ''}:${nextBlock.by}:${nextBlock.claimedCharacter}`;
+        if (key !== lastBlockSignatureKey) {
+          lastBlockSignatureKey = key;
+          fx.enqueueFx({
+            kind: 'character_signature',
+            characterId: nextBlock.claimedCharacter,
+            actorId: nextBlock.by,
+            targetId:
+              nextBlock.claimedCharacter === 'ladina' && next.pendingAction?.actor
+                ? next.pendingAction.actor
+                : nextBlock.by,
+          });
+        }
+      }
+
       // Mudança de turno -> anúncio acessível
       if (prev.turnPlayer !== next.turnPlayer && next.phase !== 'finished') {
         const turnName = next.players.find((p) => p.id === next.turnPlayer)?.nickname ?? 'Jogador';
@@ -183,12 +207,27 @@ export function useSocketSync() {
       const fx = useTableFxStore.getState();
       fx.announce(msg);
 
-      if (
-        (parsed.data.type === 'contratar_mercenario' ||
-          parsed.data.type === 'habilidade_assassina' ||
-          parsed.data.type === 'habilidade_barbaro') &&
-        parsed.data.target
-      ) {
+      const signatureChar =
+        parsed.data.claimedCharacter ?? actionTypeToCharacterId(parsed.data.type);
+
+      if (signatureChar) {
+        fx.enqueueFx({
+          kind: 'character_signature',
+          characterId: signatureChar,
+          actorId: parsed.data.actor,
+          ...(parsed.data.target ? { targetId: parsed.data.target } : {}),
+        });
+
+        if (signatureChar === 'assassina' || signatureChar === 'barbaro') {
+          soundManager.playSfx('attack-strike');
+        } else if (signatureChar === 'guardiao') {
+          soundManager.playSfx('block-shield');
+        } else if (signatureChar === 'mercador') {
+          soundManager.playSfx('coin-drop');
+        } else {
+          soundManager.playSfx('card-slide');
+        }
+      } else if (parsed.data.type === 'contratar_mercenario' && parsed.data.target) {
         fx.enqueueFx({
           kind: 'attack',
           actor: parsed.data.actor,
@@ -196,16 +235,6 @@ export function useSocketSync() {
           label,
         });
         soundManager.playSfx('attack-strike');
-      } else if (
-        parsed.data.type === 'habilidade_alquimista' ||
-        parsed.data.type === 'habilidade_ilusionista'
-      ) {
-        fx.enqueueFx({
-          kind: 'card_swap',
-          actor: parsed.data.actor,
-          ...(parsed.data.target ? { target: parsed.data.target } : {}),
-        });
-        soundManager.playSfx('card-slide');
       } else if (parsed.data.type === 'apostar_sorte') {
         soundManager.playSfx('mug-clink');
       } else {
@@ -254,6 +283,23 @@ export function useSocketSync() {
 
       useGameStore.getState().pushBanner(parsed.data.succeeded ? 'arcane' : 'danger', msg);
       const fx = useTableFxStore.getState();
+      const pending = useGameStore.getState().publicState?.pendingAction;
+      const inferredChar =
+        pending?.block?.claimedCharacter ??
+        (parsed.data.type === 'bloquear_roubo' ? 'ladina' : 'guardiao');
+      const key = `${useGameStore.getState().publicState?.round ?? 0}:${pending?.actor ?? ''}:${parsed.data.blocker}:${inferredChar}`;
+
+      if (parsed.data.succeeded && key !== lastBlockSignatureKey) {
+        lastBlockSignatureKey = key;
+        fx.enqueueFx({
+          kind: 'character_signature',
+          characterId: inferredChar,
+          actorId: parsed.data.blocker,
+          targetId:
+            inferredChar === 'ladina' && pending?.actor ? pending.actor : parsed.data.blocker,
+        });
+      }
+
       fx.enqueueFx({
         kind: 'block',
         blocker: parsed.data.blocker,

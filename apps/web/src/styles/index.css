@@ -403,6 +403,23 @@
   animation: tavern-stat-pulse-danger 420ms ease-out;
 }
 
+/* Moldura temática pulsante da assinatura visual da carta no CardDetailModal */
+@keyframes tavern-signature-aura-pulse {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.98);
+  }
+  50% {
+    opacity: 0.82;
+    transform: scale(1.03);
+  }
+}
+
+.tavern-signature-aura {
+  animation: tavern-signature-aura-pulse 2.8s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-ember,
   .animate-candle,
@@ -412,6 +429,7 @@
   .tavern-card-revealed-flip,
   .tavern-stat-pulse-gold,
   .tavern-stat-pulse-danger,
+  .tavern-signature-aura,
   .tavern-card-sheen::after {
     animation: none !important;
   }

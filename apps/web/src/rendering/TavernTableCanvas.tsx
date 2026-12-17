@@ -4,6 +4,7 @@ import type { PlayerId, PublicGameState } from '@taverna/shared';
 import { CHARACTERS } from '@taverna/game-content';
 import { PALETTE } from '@taverna/config';
 import { getRegisteredTexture, preloadDefaultTavernAssets } from './textureRegistry.js';
+import { spawnCharacterSignatureFx } from './characterSignatureFx.js';
 import { useTableFxStore, type TableFxEvent } from '../animations/tableAnimations.js';
 
 export interface SeatRefItem {
@@ -441,7 +442,25 @@ export function TavernTableCanvas({
 
       const spawnFx = (ev: TableFxEvent) => {
         const layers = layersRef.current;
-        if (!layers || propsRef.current.reducedMotion) return;
+        if (!layers) return;
+
+        if (ev.kind === 'character_signature') {
+          spawnCharacterSignatureFx(
+            {
+              getAnchorPoint,
+              addAnim,
+              spawnSparkBurst,
+              triggerShake: (intensity) => useTableFxStore.getState().triggerShake(intensity),
+              reducedMotion: propsRef.current.reducedMotion,
+            },
+            ev.characterId,
+            ev.actorId,
+            ev.targetId,
+          );
+          return;
+        }
+
+        if (propsRef.current.reducedMotion) return;
 
         const w = app.screen.width;
         const h = app.screen.height;

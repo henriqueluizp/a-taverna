@@ -290,13 +290,37 @@ export function PlayableOnboardingPage() {
     };
   }, []);
 
-  // Marca onboardingCompleted = true ao atingir o Passo 8 (Vitória no Treino)
+  // Assinaturas visuais das jogadas dos bots e celebração da etapa 8
   useEffect(() => {
+    if (step === 4) {
+      const timer = window.setTimeout(() => {
+        useTableFxStore.getState().enqueueFx({
+          kind: 'character_signature',
+          characterId: 'ladina',
+          actorId: 'bot_morgana',
+          targetId: TUTORIAL_SELF_ID,
+        });
+      }, 420);
+      return () => window.clearTimeout(timer);
+    }
+
+    if (step === 5) {
+      const timer = window.setTimeout(() => {
+        useTableFxStore.getState().enqueueFx({
+          kind: 'character_signature',
+          characterId: 'mercador',
+          actorId: 'bot_boris',
+        });
+      }, 420);
+      return () => window.clearTimeout(timer);
+    }
+
     if (step === 8) {
       setOnboardingCompleted(true);
       useTableFxStore.getState().enqueueFx({ kind: 'victory', winner: TUTORIAL_SELF_ID });
       soundManager.playSfx('victory-fanfare');
     }
+    return undefined;
   }, [step, setOnboardingCompleted]);
 
   const goToStep = (nextStep: TutorialStepNumber) => {
@@ -324,6 +348,11 @@ export function PlayableOnboardingPage() {
     }
 
     if (actionType === 'habilidade_mercador' && step === 3) {
+      fx.enqueueFx({
+        kind: 'character_signature',
+        characterId: 'mercador',
+        actorId: TUTORIAL_SELF_ID,
+      });
       fx.enqueueFx({ kind: 'coin_transfer', from: 'treasury', to: TUTORIAL_SELF_ID, amount: 3 });
       soundManager.playSfx('coin-drop');
       goToStep(4);
@@ -342,7 +371,12 @@ export function PlayableOnboardingPage() {
     const fx = useTableFxStore.getState();
 
     if (step === 6 && selectingTargetFor === 'habilidade_oraculo' && targetId === 'bot_morgana') {
-      fx.enqueueFx({ kind: 'card_swap', actor: TUTORIAL_SELF_ID, target: 'bot_morgana' });
+      fx.enqueueFx({
+        kind: 'character_signature',
+        characterId: 'oraculo',
+        actorId: TUTORIAL_SELF_ID,
+        targetId: 'bot_morgana',
+      });
       soundManager.playSfx('card-slide');
       setSelectingTargetFor(null);
       setOracleModalOpen(true);
@@ -377,6 +411,12 @@ export function PlayableOnboardingPage() {
     const fx = useTableFxStore.getState();
 
     if (step === 4 && kind === 'block') {
+      fx.enqueueFx({
+        kind: 'character_signature',
+        characterId: 'ladina',
+        actorId: TUTORIAL_SELF_ID,
+        targetId: 'bot_morgana',
+      });
       fx.enqueueFx({ kind: 'block', blocker: TUTORIAL_SELF_ID, succeeded: true });
       soundManager.playSfx('block-shield');
       goToStep(5);

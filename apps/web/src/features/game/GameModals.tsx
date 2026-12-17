@@ -3,8 +3,9 @@ import type { CharacterId, MatchStats, PlayerId, PublicGameState } from '@tavern
 import { CHARACTERS } from '@taverna/game-content';
 import { TavernModal } from '../../components/TavernModal.js';
 import { TavernButton } from '../../components/TavernButton.js';
-import { AvatarBadge, CharacterCard } from '../../components/AvatarAndCard.js';
+import { AvatarBadge, CharacterCard, CharacterEmblem } from '../../components/AvatarAndCard.js';
 import { CrownIcon, EyeIcon, SparkleIcon, TrophyIcon } from '../../components/Icons.js';
+import { CHARACTER_SIGNATURE_META } from '../../animations/tableAnimations.js';
 import type { ActiveEventBanner, FinishedMatchSummary } from '../../stores/useGameStore.js';
 import { useSettingsStore } from '../../stores/useSettingsStore.js';
 
@@ -15,8 +16,10 @@ export function CardDetailModal({
   character: CharacterId | null;
   onClose: () => void;
 }) {
+  const reducedMotion = useSettingsStore((s) => s.reducedMotion);
   if (!character) return null;
   const def = CHARACTERS[character];
+  const sig = CHARACTER_SIGNATURE_META[character];
   return (
     <TavernModal
       open
@@ -26,12 +29,50 @@ export function CardDetailModal({
       maxWidthClass="max-w-md"
     >
       <div className="flex flex-col items-center gap-4 font-ui text-sm">
-        <CharacterCard character={character} disabled />
+        <div className="relative flex items-center justify-center p-2">
+          <div
+            aria-hidden="true"
+            className={`pointer-events-none absolute -inset-1.5 rounded-2xl blur-md ${
+              reducedMotion ? 'opacity-50' : 'tavern-signature-aura'
+            }`}
+            style={{
+              background: `radial-gradient(circle at 50% 45%, ${sig.primary}70 0%, ${sig.secondary}38 55%, transparent 78%)`,
+            }}
+          />
+          <div
+            className="relative rounded-2xl p-1"
+            style={{
+              boxShadow: `0 0 0 1.5px ${sig.primary}99, 0 10px 26px rgba(0, 0, 0, 0.72)`,
+              background: `linear-gradient(155deg, ${sig.primary}30 0%, rgba(20, 11, 7, 0.92) 60%, ${sig.secondary}28 100%)`,
+            }}
+          >
+            <CharacterCard character={character} disabled />
+          </div>
+        </div>
+
         <p className="text-center text-[#EAD7AD]/85">{def.description}</p>
+
         <div className="w-full rounded-xl border border-[#805031]/45 bg-[#17110F]/65 p-3.5 text-xs">
           <div className="font-semibold text-[#E8B85C]">Habilidade</div>
           <p className="mt-1 leading-relaxed text-[#EAD7AD]/90">{def.ability}</p>
         </div>
+
+        <div
+          className="w-full rounded-xl border p-3 text-xs"
+          style={{
+            borderColor: `${sig.primary}75`,
+            backgroundColor: sig.badgeBg,
+          }}
+        >
+          <div className="flex items-center gap-1.5 font-semibold" style={{ color: sig.text }}>
+            <span style={{ color: sig.primary }}>
+              <CharacterEmblem character={character} size={14} />
+            </span>
+            <span>Assinatura Visual: {sig.title}</span>
+          </div>
+          <p className="mt-1 leading-relaxed text-[#F3E2BC]/90">{sig.description}</p>
+        </div>
+
         <TavernButton variant="primary" onClick={onClose} className="w-full">
           Entendi
         </TavernButton>
