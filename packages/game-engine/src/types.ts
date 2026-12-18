@@ -31,6 +31,10 @@ export interface GameEngineOptions {
   roomCode: RoomCode;
   players: EnginePlayerConfig[];
   randomEvents?: boolean;
+  /** Intervalo de rodadas completas entre eventos da taverna (padrão: 3). */
+  eventIntervalRounds?: number;
+  /** Quantidade inicial de moedas por jogador (padrão: 3). */
+  initialCoins?: number;
   rng?: RandomGenerator;
   /** Relógio injetável em ms para testes determinísticos. */
   now?: () => number;

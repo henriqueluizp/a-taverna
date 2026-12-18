@@ -67,7 +67,7 @@ export type BotPersonality =
   | 'estrategista'
   | 'caotico';
 
-export type GameMode = 'classico';
+export type GameMode = 'classico' | 'relampago' | 'caos';
 export type TavernEventId =
   | 'rodada_cerveja'
   | 'fiscal_reino'

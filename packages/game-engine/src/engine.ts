@@ -82,6 +82,7 @@ interface PendingActionInternal extends PendingAction {
 export class TavernaGameEngine implements GameEngine {
   private readonly roomCode: RoomCode;
   private readonly randomEventsEnabled: boolean;
+  private readonly eventIntervalRounds: number;
   private readonly rng: RandomGenerator;
   private readonly now: () => number;
   private readonly turnSeconds: number;
@@ -130,6 +131,11 @@ export class TavernaGameEngine implements GameEngine {
 
     this.roomCode = options.roomCode;
     this.randomEventsEnabled = options.randomEvents ?? true;
+    this.eventIntervalRounds = Math.max(
+      1,
+      Math.floor(options.eventIntervalRounds ?? GAME_CONFIG.events.everyRounds),
+    );
+    const initialCoins = Math.max(0, Math.floor(options.initialCoins ?? GAME_CONFIG.start.coins));
     this.rng = options.rng ?? createCryptoRng();
     this.now = options.now ?? (() => Date.now());
     this.turnSeconds = options.turnSeconds ?? GAME_CONFIG.timers.turnSeconds;
@@ -158,7 +164,7 @@ export class TavernaGameEngine implements GameEngine {
         botDifficulty: cfg.botDifficulty,
         botPersonality: cfg.botPersonality,
         connected: cfg.connected ?? true,
-        coins: GAME_CONFIG.start.coins,
+        coins: initialCoins,
         luckToken: GAME_CONFIG.start.luckTokens > 0,
         suspicion: GAME_CONFIG.start.suspicion,
         hand: dealt.map((c) => ({ id: c.id, character: c.character, revealed: false })),
@@ -1451,7 +1457,7 @@ export class TavernaGameEngine implements GameEngine {
 
     if (
       this.randomEventsEnabled &&
-      this.completedRounds % GAME_CONFIG.events.everyRounds === 0
+      this.completedRounds % this.eventIntervalRounds === 0
     ) {
       const eventId = pickRandomTavernEvent(this.rng);
       const applied = applyTavernEvent(eventId, this.players, this.stats, this.rng);

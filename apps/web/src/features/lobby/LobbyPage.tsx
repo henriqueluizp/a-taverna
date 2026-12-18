@@ -1,22 +1,26 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
-import { DIFFICULTY_DESCRIPTIONS, PERSONALITY_DESCRIPTIONS } from '@taverna/game-content';
-import { DIFFICULTY_IDS, PERSONALITY_IDS } from '@taverna/config';
-import type { BotDifficulty, BotPersonality } from '@taverna/shared';
+import { DIFFICULTY_DESCRIPTIONS, GAME_MODE_DESCRIPTIONS, PERSONALITY_DESCRIPTIONS } from '@taverna/game-content';
+import { DIFFICULTY_IDS, GAME_MODE_IDS, PERSONALITY_IDS } from '@taverna/config';
+import type { BotDifficulty, BotPersonality, GameMode } from '@taverna/shared';
 import { TopNavBar } from '../../components/TopNavBar.js';
 import { TavernButton } from '../../components/TavernButton.js';
 import { TavernModal } from '../../components/TavernModal.js';
 import { AvatarBadge } from '../../components/AvatarAndCard.js';
 import {
   ArrowLeftIcon,
+  BoltIcon,
   BotIcon,
   ChatIcon,
   CheckIcon,
   CopyIcon,
   CrownIcon,
+  EyeIcon,
+  FlameIcon,
   PlusIcon,
   QrIcon,
   SettingsIcon,
+  ShieldIcon,
   TrashIcon,
 } from '../../components/Icons.js';
 import { emitWithAck } from '../../services/socket.js';
@@ -90,6 +94,16 @@ export function LobbyPage() {
       active = false;
     };
   }, [qrOpen, inviteUrl, room?.code]);
+
+  useEffect(() => {
+    if (room?.settings.mode === 'caos') {
+      setNewBotPers((current) =>
+        current === 'mentiroso' || current === 'caotico' || current === 'agressivo'
+          ? current
+          : 'caotico',
+      );
+    }
+  }, [room?.settings.mode]);
 
   const selfMember = room?.members.find((m) => m.id === playerId) ?? null;
   const isHost = Boolean(selfMember?.isHost);
@@ -247,6 +261,11 @@ export function LobbyPage() {
                 <span className="rounded-md bg-[#38251B] px-2 py-0.5 font-ui text-xs text-[#EAD7AD]/85 tabular-nums">
                   {room.members.length}/{room.settings.maxPlayers}
                 </span>
+                {room.spectators > 0 && (
+                  <span className="inline-flex items-center gap-1 rounded-md border border-[#517BA3]/55 bg-[#1B2C3D] px-2 py-0.5 font-ui text-xs text-[#C7DDF2] tabular-nums">
+                    <EyeIcon size={12} /> {room.spectators}
+                  </span>
+                )}
               </div>
             </div>
           </div>
@@ -500,6 +519,81 @@ export function LobbyPage() {
                 )}
               </div>
 
+              {/* Seletor de Modo de Jogo */}
+              <div className="mb-4">
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-[#EAD7AD]/80">
+                    Modo de jogo
+                  </span>
+                  <span className="text-xs text-[#E8B85C]">
+                    Ativo: <strong>{GAME_MODE_DESCRIPTIONS[room.settings.mode].name}</strong>
+                  </span>
+                </div>
+
+                <div
+                  role="radiogroup"
+                  aria-label="Modo de jogo"
+                  className="grid gap-2.5 sm:grid-cols-3"
+                >
+                  {GAME_MODE_IDS.map((modeId: GameMode) => {
+                    const desc = GAME_MODE_DESCRIPTIONS[modeId];
+                    const active = room.settings.mode === modeId;
+                    const ModeIcon =
+                      modeId === 'relampago'
+                        ? BoltIcon
+                        : modeId === 'caos'
+                          ? FlameIcon
+                          : ShieldIcon;
+                    return (
+                      <button
+                        key={modeId}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        disabled={!isHost}
+                        onClick={() => void handleUpdateSettings({ mode: modeId })}
+                        className={`flex min-h-[44px] flex-col items-start rounded-xl border p-3 text-left transition-colors disabled:cursor-default ${
+                          active
+                            ? modeId === 'caos'
+                              ? 'border-[#E06A72] bg-[#3A171C]/90 text-[#FFF2D4] ring-1 ring-[#E06A72]/70'
+                              : modeId === 'relampago'
+                                ? 'border-[#F6D884] bg-[#3B2611]/90 text-[#FFF2D4] ring-1 ring-[#F6D884]/70'
+                                : 'border-[#E8B85C] bg-[#332218] text-[#FFF2D4] ring-1 ring-[#E8B85C]/65'
+                            : 'border-[#805031]/45 bg-[#17110F]/65 text-[#EAD7AD]/80 hover:border-[#C6923D]/70 hover:bg-[#241711]/85'
+                        }`}
+                      >
+                        <div className="flex w-full items-center justify-between gap-1.5">
+                          <span className="inline-flex items-center gap-1.5 font-display text-sm font-bold text-[#F4D382]">
+                            <ModeIcon size={15} />
+                            {desc.name}
+                          </span>
+                          {active && (
+                            <span className="rounded bg-[#E8B85C]/20 px-1.5 py-0.5 text-[10px] font-semibold text-[#F8DF96]">
+                              Ativo
+                            </span>
+                          )}
+                        </div>
+                        <span className="mt-1 text-[11px] font-medium text-[#EAD7AD]/90">
+                          {desc.tagline}
+                        </span>
+                        <ul className="mt-1.5 space-y-0.5 text-[10px] text-[#EAD7AD]/70">
+                          {desc.highlights.map((item) => (
+                            <li key={item}>• {item}</li>
+                          ))}
+                        </ul>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <p className="mt-2.5 rounded-xl border border-[#805031]/35 bg-[#17110F]/55 px-3 py-2 text-xs text-[#EAD7AD]/85">
+                  <strong className="text-[#E8B85C]">
+                    {GAME_MODE_DESCRIPTIONS[room.settings.mode].name}:
+                  </strong>{' '}
+                  {GAME_MODE_DESCRIPTIONS[room.settings.mode].description}
+                </p>
+              </div>
+
               <div className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
                 <div>
                   <label htmlFor="cfg-max" className="block text-xs text-[#EAD7AD]/75">
@@ -556,7 +650,7 @@ export function LobbyPage() {
                     }
                     className="tavern-input mt-1 w-full rounded-lg px-3 py-2 text-xs disabled:opacity-60"
                   >
-                    {[5, 8, 10, 15, 20, 30].map((s) => (
+                    {[5, 7, 8, 10, 15, 20, 30].map((s) => (
                       <option key={s} value={s}>
                         {s} segundos
                       </option>
@@ -586,11 +680,16 @@ export function LobbyPage() {
                 </div>
 
                 <label className="flex items-center justify-between rounded-xl border border-[#805031]/40 bg-[#17110F]/55 px-3 py-2.5 text-xs">
-                  <span>Eventos aleatórios</span>
+                  <span>
+                    Eventos aleatórios
+                    {room.settings.mode === 'caos' && (
+                      <span className="ml-1 text-[10px] text-[#E8B85C]">(Caos)</span>
+                    )}
+                  </span>
                   <input
                     type="checkbox"
-                    disabled={!isHost}
-                    checked={room.settings.randomEvents}
+                    disabled={!isHost || room.settings.mode === 'caos'}
+                    checked={room.settings.mode === 'caos' ? true : room.settings.randomEvents}
                     onChange={(e) =>
                       void handleUpdateSettings({ randomEvents: e.target.checked })
                     }

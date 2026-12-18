@@ -342,3 +342,21 @@ export function HistoryIcon({ size = 18, ...props }: IconProps) {
     </svg>
   );
 }
+
+export function BoltIcon({ size = 18, ...props }: IconProps) {
+  return (
+    <svg {...base(size)} {...props}>
+      <path d="M13 2L4.5 13.5H12L11 22l8.5-11.5H12L13 2z" />
+    </svg>
+  );
+}
+
+export function MegaphoneIcon({ size = 18, ...props }: IconProps) {
+  return (
+    <svg {...base(size)} {...props}>
+      <path d="M3 11v2a1 1 0 0 0 1 1h2.5l5.5 4V6L6.5 10H4a1 1 0 0 0-1 1z" />
+      <path d="M16 9a3.5 3.5 0 0 1 0 6" />
+      <path d="M18.8 6.8a7 7 0 0 1 0 10.4" />
+    </svg>
+  );
+}

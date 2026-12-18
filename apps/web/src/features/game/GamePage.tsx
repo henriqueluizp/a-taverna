@@ -1,9 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { AnimatePresence, motion } from 'motion/react';
-import { CHARACTERS, TAVERN_EVENTS } from '@taverna/game-content';
+import { CHARACTERS, GAME_MODE_DESCRIPTIONS, TAVERN_EVENTS } from '@taverna/game-content';
 import { GAME_CONFIG } from '@taverna/config';
-import type { ActionType, BlockType, CharacterId, PlayerId, PublicPlayer } from '@taverna/shared';
+import type { ActionType, BlockType, CharacterId, GameMode, PlayerId, PublicPlayer } from '@taverna/shared';
 import { TavernTableCanvas } from '../../rendering/TavernTableCanvas.js';
 import { AVATAR_META, CharacterCard } from '../../components/AvatarAndCard.js';
 import { AnimatedStatValue } from '../../components/AnimatedStatValue.js';
@@ -11,11 +11,14 @@ import { TavernButton, TavernDivider } from '../../components/TavernButton.js';
 import { TavernModal } from '../../components/TavernModal.js';
 import {
   ArrowLeftIcon,
+  BoltIcon,
   ChatIcon,
   EyeIcon,
+  FlameIcon,
   HelpIcon,
   HistoryIcon,
   HourglassIcon,
+  MegaphoneIcon,
   SettingsIcon,
   ShieldIcon,
   SparkleIcon,
@@ -23,13 +26,14 @@ import {
   VolumeMuteIcon,
 } from '../../components/Icons.js';
 import { OnboardingModal } from '../onboarding/OnboardingModal.js';
+import { soundManager } from '../../audio/soundManager.js';
 import { emitWithAck } from '../../services/socket.js';
 import { generateActionId } from '../../services/storage.js';
 import { useGameStore } from '../../stores/useGameStore.js';
 import { useRoomStore } from '../../stores/useRoomStore.js';
 import { useSessionStore } from '../../stores/useSessionStore.js';
 import { useSettingsStore } from '../../stores/useSettingsStore.js';
-import { useChatStore } from '../../stores/useChatStore.js';
+import { useChatStore, type SpeechBubble } from '../../stores/useChatStore.js';
 import { useToastStore } from '../../stores/useToastStore.js';
 import { useTableFxStore } from '../../animations/tableAnimations.js';
 import { useTableShake } from '../../animations/useTableShake.js';
@@ -46,6 +50,61 @@ import {
   MatchSummaryOverlay,
 } from './GameModals.js';
 
+const QUICK_REACTIONS = [
+  { text: 'Duvido!', sfx: 'wood-knock' },
+  { text: 'Tô de olho...', sfx: 'wood-knock' },
+  { text: 'Blefe puro!', sfx: 'wood-knock' },
+  { text: 'Boa jogada!', sfx: 'mug-clink' },
+  { text: 'Nem pensar!', sfx: 'wood-knock' },
+  { text: 'Confia!', sfx: 'mug-clink' },
+] as const;
+
+function SpeechBubbleOverlay({
+  bubble,
+  reducedMotion,
+  placement,
+}: {
+  bubble: SpeechBubble | null | undefined;
+  reducedMotion: boolean;
+  placement: 'opponent' | 'self' | 'spectator';
+}) {
+  const positionClass =
+    placement === 'opponent'
+      ? 'left-1/2 -top-3 -translate-x-1/2 sm:-top-4'
+      : placement === 'self'
+        ? 'bottom-full left-0 mb-2'
+        : 'bottom-full left-1/2 mb-2 -translate-x-1/2';
+
+  const tailClass =
+    placement === 'self'
+      ? 'left-5 -bottom-1.5'
+      : 'left-1/2 -bottom-1.5 -translate-x-1/2';
+
+  return (
+    <AnimatePresence mode="wait">
+      {bubble && (
+        <motion.div
+          key={bubble.id}
+          role="status"
+          aria-live="polite"
+          data-testid={`speech-bubble-${bubble.from}`}
+          initial={reducedMotion ? false : { opacity: 0, y: 6, scale: 0.92 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={reducedMotion ? undefined : { opacity: 0, y: -4, scale: 0.94 }}
+          transition={{ duration: reducedMotion ? 0 : 0.18, ease: 'easeOut' }}
+          className={`tavern-speech-bubble pointer-events-none absolute z-30 w-max max-w-[164px] sm:max-w-[200px] rounded-xl px-2.5 py-1.5 text-center font-ui text-[11px] sm:text-xs font-semibold leading-snug ${positionClass}`}
+        >
+          <span className="line-clamp-2 break-words">{bubble.text}</span>
+          <span
+            aria-hidden="true"
+            className={`absolute h-2.5 w-2.5 rotate-45 border-b-2 border-r-2 border-[#B8832E] bg-[#EAD3A1] ${tailClass}`}
+          />
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
 function OpponentSeat({
   player,
   isTurn,
@@ -55,6 +114,7 @@ function OpponentSeat({
   isUrgent,
   selectable,
   reducedMotion,
+  speechBubble,
   onSelect,
 }: {
   player: PublicPlayer;
@@ -65,6 +125,7 @@ function OpponentSeat({
   isUrgent: boolean;
   selectable: boolean;
   reducedMotion: boolean;
+  speechBubble?: SpeechBubble | null;
   onSelect?: () => void;
 }) {
   const [imgFailed, setImgFailed] = useState(false);
@@ -95,6 +156,11 @@ function OpponentSeat({
     >
       {/* Retrato grande atrás da borda superior da mesa */}
       <div className="relative flex items-end justify-center">
+        <SpeechBubbleOverlay
+          bubble={speechBubble}
+          reducedMotion={reducedMotion}
+          placement="opponent"
+        />
         {isTurn && !player.eliminated && (
           <div
             className="pointer-events-none absolute -inset-2 rounded-2xl bg-[#F4D382]/35 blur-md"
@@ -288,6 +354,7 @@ export function GamePage() {
 
   const messages = useChatStore((s) => s.messages);
   const unreadCount = useChatStore((s) => s.unreadCount);
+  const bubblesByPlayer = useChatStore((s) => s.bubblesByPlayer);
   const clearUnread = useChatStore((s) => s.clearUnread);
   const pushToast = useToastStore((s) => s.pushToast);
 
@@ -298,9 +365,11 @@ export function GamePage() {
     revealed: boolean;
   } | null>(null);
   const [drawerTab, setDrawerTab] = useState<'chat' | 'historico' | null>(null);
+  const [reactionsOpen, setReactionsOpen] = useState(false);
   const [quickSettingsOpen, setQuickSettingsOpen] = useState(false);
   const [onboardingOpen, setOnboardingOpen] = useState(false);
   const [selfAvatarFailed, setSelfAvatarFailed] = useState(false);
+  const reactionsRef = useRef<HTMLDivElement | null>(null);
 
   const allMuted = musicMuted && sfxMuted && ambientMuted;
 
@@ -309,6 +378,26 @@ export function GamePage() {
       useTableFxStore.getState().clearFx();
     };
   }, []);
+
+  useEffect(() => {
+    if (!reactionsOpen) return;
+    const handlePointerDown = (event: MouseEvent) => {
+      if (reactionsRef.current && !reactionsRef.current.contains(event.target as Node)) {
+        setReactionsOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setReactionsOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [reactionsOpen]);
 
   const toggleAllAudio = () => {
     const next = !allMuted;
@@ -423,7 +512,10 @@ export function GamePage() {
     void navigate('/', { replace: true });
   };
 
-  const handleReturnLobby = () => {
+  const handleReturnLobby = async () => {
+    if (room?.status === 'finished') {
+      await emitWithAck('room:ready', { ready: isHost });
+    }
     useGameStore.getState().resetGame();
     useTableFxStore.getState().clearFx();
     const targetCode = room?.code ?? code;
@@ -439,7 +531,18 @@ export function GamePage() {
     if (!ack.ok) pushToast('warning', ack.message);
   };
 
+  const handleQuickReaction = async (phrase: string, sfx: 'wood-knock' | 'mug-clink') => {
+    setReactionsOpen(false);
+    const ack = await emitWithAck('chat:send', { text: phrase });
+    if (!ack.ok) {
+      pushToast('warning', ack.message);
+      return;
+    }
+    soundManager.playSfx(sfx);
+  };
+
   const openDrawer = (tab: 'chat' | 'historico') => {
+    setReactionsOpen(false);
     if (tab === 'chat') clearUnread();
     setDrawerTab((current) => (current === tab ? null : tab));
   };
@@ -462,6 +565,13 @@ export function GamePage() {
     );
   }
 
+  const isSpectator = !selfPlayer;
+  const activeMode: GameMode = room?.settings.mode ?? 'classico';
+  const activeModeDesc = GAME_MODE_DESCRIPTIONS[activeMode];
+  const ActiveModeIcon =
+    activeMode === 'relampago' ? BoltIcon : activeMode === 'caos' ? FlameIcon : ShieldIcon;
+  const chatEnabled = room?.settings.chatEnabled ?? true;
+  const selfBubble = selfId ? bubblesByPlayer[selfId] : null;
   const turnPlayerName =
     publicState.players.find((p) => p.id === publicState.turnPlayer)?.nickname ?? '—';
   const activeEventDef = publicState.activeEvent ? TAVERN_EVENTS[publicState.activeEvent] : null;
@@ -537,6 +647,21 @@ export function GamePage() {
             </strong>
             <span className="text-[#C6923D]">·</span>
             <span>Rodada {publicState.round}</span>
+            <span className="text-[#C6923D]">·</span>
+            <span
+              data-testid="game-mode-badge"
+              className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                activeMode === 'caos'
+                  ? 'bg-[#6E1E24]/85 text-[#FFD8DB]'
+                  : activeMode === 'relampago'
+                    ? 'bg-[#6B4614]/85 text-[#FCE39E]'
+                    : 'bg-[#38251B]/90 text-[#EAD7AD]'
+              }`}
+              title={activeModeDesc.description}
+            >
+              <ActiveModeIcon size={10} />
+              {activeModeDesc.name}
+            </span>
           </span>
 
           {activeEventDef && (
@@ -607,6 +732,7 @@ export function GamePage() {
                 isUrgent={isUrgent}
                 selectable={selectable}
                 reducedMotion={reducedMotion}
+                speechBubble={bubblesByPlayer[opp.id]}
                 onSelect={() => {
                   if (pendingActionType) {
                     void executeAction(pendingActionType, opp.id);
@@ -704,9 +830,11 @@ export function GamePage() {
               </h2>
               <TavernDivider className="my-2" />
               <p className="font-display text-sm sm:text-base text-[#F6E4BE]/90 tavern-title-shadow">
-                {selfPlayer?.eliminated
-                  ? 'Você foi eliminado e acompanha o desfecho da partida.'
-                  : 'Aguardando a próxima jogada...'}
+                {isSpectator
+                  ? 'Assistindo ao vivo como espectador...'
+                  : selfPlayer?.eliminated
+                    ? 'Você foi eliminado e acompanha o desfecho da partida.'
+                    : 'Aguardando a próxima jogada...'}
               </p>
             </motion.div>
           )}
@@ -717,7 +845,12 @@ export function GamePage() {
       <footer className="relative z-20 flex w-full shrink-0 flex-col items-center justify-between gap-3 px-3 pb-3 pt-1 sm:flex-row sm:items-end sm:px-4 lg:px-5 lg:pb-3.5">
         {/* Canto Inferior Esquerdo: Retrato com moldura dourada + Placa Nome/Moedas/Sorte/Suspeita */}
         {selfPlayer ? (
-          <div className="flex items-end gap-0 self-start sm:self-end">
+          <div className="relative flex items-end gap-0 self-start sm:self-end">
+            <SpeechBubbleOverlay
+              bubble={selfBubble}
+              reducedMotion={reducedMotion}
+              placement="self"
+            />
             <div
               className={`tavern-portrait-frame relative z-10 h-16 w-16 sm:h-[78px] sm:w-[78px] shrink-0 overflow-hidden rounded-xl bg-[#25150D] ${
                 isMyActionTurn ? 'ring-2 ring-[#F8DF96] shadow-[0_0_22px_rgba(244,211,130,0.75)]' : ''
@@ -823,65 +956,86 @@ export function GamePage() {
           <div className="w-12" />
         )}
 
-        {/* Centro Inferior: 3 Cartas Secretas em Leque (-5deg, 0deg, +5deg) */}
-        <div
-          data-seat-anchor={selfPlayer?.id ?? 'self'}
-          aria-label="Mão de cartas secretas"
-          className="flex items-end justify-center gap-1 sm:gap-2 pb-0.5"
-        >
-          {handCards.map((card, idx) => {
-            const fanAngles = handCards.length === 3 ? [-5, 0, 5] : handCards.length === 2 ? [-4, 4] : [0];
-            const angle = fanAngles[idx] ?? 0;
-            const liftY = handCards.length === 3 && idx === 1 ? -6 : 0;
+        {/* Centro Inferior: 3 Cartas Secretas em Leque ou Faixa de Modo Espectador */}
+        {isSpectator ? (
+          <div
+            data-testid="spectator-banner"
+            role="status"
+            className="relative flex max-w-xl items-center gap-2.5 rounded-2xl border border-[#517BA3]/75 bg-[#152230]/92 px-4 py-3 text-left font-ui text-xs sm:text-sm text-[#DCEBFA] shadow-[0_10px_24px_rgba(0,0,0,0.65)]"
+          >
+            <SpeechBubbleOverlay
+              bubble={selfBubble}
+              reducedMotion={reducedMotion}
+              placement="spectator"
+            />
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[#7AB0DF]/55 bg-[#1E354D] text-[#A8D1F5]">
+              <EyeIcon size={17} />
+            </span>
+            <p className="leading-snug">
+              <strong className="font-semibold text-[#F4D382]">Modo Espectador</strong> — assistindo
+              ao vivo. Você entrará automaticamente na próxima partida!
+            </p>
+          </div>
+        ) : (
+          <div
+            data-seat-anchor={selfPlayer?.id ?? 'self'}
+            aria-label="Mão de cartas secretas"
+            className="flex items-end justify-center gap-1 sm:gap-2 pb-0.5"
+          >
+            {handCards.map((card, idx) => {
+              const fanAngles = handCards.length === 3 ? [-5, 0, 5] : handCards.length === 2 ? [-4, 4] : [0];
+              const angle = fanAngles[idx] ?? 0;
+              const liftY = handCards.length === 3 && idx === 1 ? -6 : 0;
 
-            return (
-              <motion.div
-                key={card.id}
-                initial={
-                  reducedMotion
-                    ? false
-                    : { opacity: 0, y: 28, rotate: 0, scale: 0.9 }
-                }
-                animate={{
-                  opacity: 1,
-                  y: liftY,
-                  rotate: angle,
-                  scale: 1,
-                }}
-                transition={{
-                  duration: reducedMotion ? 0 : 0.34,
-                  delay: reducedMotion ? 0 : idx * 0.08,
-                  ease: 'easeOut',
-                }}
-                whileHover={reducedMotion || card.revealed ? undefined : { scale: 1.04, zIndex: 30 }}
-                className="relative"
-              >
-                <CharacterCard
-                  character={card.character}
-                  revealed={card.revealed}
-                  handMode
-                  playable={Boolean(
-                    isMyActionTurn &&
-                      !mustHireMercenary &&
-                      !card.revealed &&
-                      card.character &&
-                      selfPlayer &&
-                      selfPlayer.coins >=
-                        getClientActionCost(
-                          CHARACTERS[card.character].actionType,
-                          publicState.activeEvent,
-                        ),
-                  )}
-                  onClick={() => {
-                    if (card.character) {
-                      setInspectCard({ character: card.character, revealed: card.revealed });
-                    }
+              return (
+                <motion.div
+                  key={card.id}
+                  initial={
+                    reducedMotion
+                      ? false
+                      : { opacity: 0, y: 28, rotate: 0, scale: 0.9 }
+                  }
+                  animate={{
+                    opacity: 1,
+                    y: liftY,
+                    rotate: angle,
+                    scale: 1,
                   }}
-                />
-              </motion.div>
-            );
-          })}
-        </div>
+                  transition={{
+                    duration: reducedMotion ? 0 : 0.34,
+                    delay: reducedMotion ? 0 : idx * 0.08,
+                    ease: 'easeOut',
+                  }}
+                  whileHover={reducedMotion || card.revealed ? undefined : { scale: 1.04, zIndex: 30 }}
+                  className="relative"
+                >
+                  <CharacterCard
+                    character={card.character}
+                    revealed={card.revealed}
+                    handMode
+                    playable={Boolean(
+                      isMyActionTurn &&
+                        !mustHireMercenary &&
+                        !card.revealed &&
+                        card.character &&
+                        selfPlayer &&
+                        selfPlayer.coins >=
+                          getClientActionCost(
+                            CHARACTERS[card.character].actionType,
+                            publicState.activeEvent,
+                          ),
+                    )}
+                    onClick={() => {
+                      if (card.character) {
+                        setInspectCard({ character: card.character, revealed: card.revealed });
+                      }
+                    }}
+                  />
+                </motion.div>
+              );
+            })}
+          </div>
+        )}
 
         {/* Canto Inferior Direito: Mini-feed das últimas 3 jogadas + Chat e Histórico */}
         <div className="flex w-full sm:w-auto flex-col items-stretch sm:items-end gap-2 self-end">
@@ -922,7 +1076,57 @@ export function GamePage() {
             )}
           </button>
 
-          <div className="flex items-center justify-end gap-2.5">
+          <div ref={reactionsRef} className="relative flex items-center justify-end gap-2.5">
+            <AnimatePresence>
+              {reactionsOpen && (
+                <motion.div
+                  role="menu"
+                  aria-label="Provocações rápidas"
+                  initial={reducedMotion ? false : { opacity: 0, y: 8, scale: 0.96 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={reducedMotion ? undefined : { opacity: 0, y: 6, scale: 0.96 }}
+                  transition={{ duration: reducedMotion ? 0 : 0.16, ease: 'easeOut' }}
+                  className="tavern-panel absolute bottom-full right-0 z-40 mb-2 w-64 rounded-2xl p-2.5 font-ui"
+                >
+                  <div className="mb-2 flex items-center justify-between border-b border-[#C6923D]/35 pb-1.5 text-[11px] font-semibold text-[#F4D382]">
+                    <span>Reações rápidas</span>
+                    <span className="text-[10px] font-normal text-[#EAD7AD]/65">1 clique</span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {QUICK_REACTIONS.map((reaction) => (
+                      <button
+                        key={reaction.text}
+                        type="button"
+                        role="menuitem"
+                        onClick={() => void handleQuickReaction(reaction.text, reaction.sfx)}
+                        className="min-h-[40px] rounded-xl border border-[#C6923D]/55 bg-[#24140D]/92 px-2.5 py-1.5 text-center text-xs font-semibold text-[#FFF2D4] transition-colors hover:border-[#F8DF96] hover:bg-[#3A2115] hover:text-[#F8DF96]"
+                      >
+                        {reaction.text}
+                      </button>
+                    ))}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            <button
+              type="button"
+              disabled={!chatEnabled}
+              onClick={() => {
+                setDrawerTab(null);
+                setReactionsOpen((open) => !open);
+              }}
+              aria-label="Reações rápidas"
+              aria-expanded={reactionsOpen}
+              aria-haspopup="menu"
+              title={chatEnabled ? 'Reações rápidas' : 'Chat desativado nesta sala'}
+              className={`tavern-icon-btn flex h-12 w-12 items-center justify-center rounded-xl disabled:opacity-45 ${
+                reactionsOpen ? 'ring-2 ring-[#F8DF96]' : ''
+              }`}
+            >
+              <MegaphoneIcon size={21} />
+            </button>
+
             <button
               type="button"
               onClick={() => openDrawer('chat')}
@@ -1104,7 +1308,7 @@ export function GamePage() {
           isHost={isHost}
           busy={busy}
           onRematch={() => void handleRematch()}
-          onReturnLobby={handleReturnLobby}
+          onReturnLobby={() => void handleReturnLobby()}
         />
       )}
     </div>

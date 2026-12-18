@@ -1,4 +1,4 @@
-import type { AchievementDef, ActionType, BlockType, BotDifficulty, BotPersonality, CharacterId, TavernEventId } from '@taverna/shared';
+import type { AchievementDef, ActionType, BlockType, BotDifficulty, BotPersonality, CharacterId, GameMode, TavernEventId } from '@taverna/shared';
 import { GAME_CONFIG } from '@taverna/config';
 
 export interface CharacterDef {
@@ -185,4 +185,32 @@ export const DIFFICULTY_DESCRIPTIONS: Record<BotDifficulty, { name: string; desc
   normal: { name: 'Normal', description: 'Avaliação de risco, memória recente e blefes contextuais.' },
   dificil: { name: 'Difícil', description: 'Contagem de cartas, probabilidades e escolha planejada de alvos.' },
   mestre: { name: 'Mestre', description: 'Simulações Monte Carlo, utilidade esperada e adaptação aos adversários.' },
+};
+
+export interface GameModeDescription {
+  name: string;
+  tagline: string;
+  description: string;
+  highlights: string[];
+}
+
+export const GAME_MODE_DESCRIPTIONS: Record<GameMode, GameModeDescription> = {
+  classico: {
+    name: 'Clássico',
+    tagline: 'Ritmo tradicional',
+    description: 'A experiência equilibrada de A Taverna: 30s por turno, 10s para reagir, 3 moedas iniciais e eventos a cada 3 rodadas.',
+    highlights: ['30s turno / 10s reação', '3 moedas iniciais', 'Eventos a cada 3 rodadas'],
+  },
+  relampago: {
+    name: 'Relâmpago',
+    tagline: 'Partidas super ágeis',
+    description: 'Decisões rápidas sem tempo para hesitar: turnos de 15s, reações de 7s e bots em ritmo acelerado.',
+    highlights: ['15s turno / 7s reação', 'Bots acelerados', 'Ritmo frenético'],
+  },
+  caos: {
+    name: 'Caos',
+    tagline: 'Reviravoltas constantes',
+    description: 'Mesa explosiva: eventos obrigatórios a cada 2 rodadas, 4 moedas iniciais e bots com personalidades ousadas.',
+    highlights: ['Eventos a cada 2 rodadas', '4 moedas iniciais', 'Bots ousados'],
+  },
 };

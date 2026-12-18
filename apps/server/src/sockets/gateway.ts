@@ -239,10 +239,14 @@ export function createSocketGateway(options: SocketGatewayOptions): SocketGatewa
       });
       emitToRoom(room.code, 'room:state', roomManager.toRoomState(room));
 
-      // Se reconectando a uma partida em andamento
+      // Se entrando/reconectando a uma partida em andamento ou recém-encerrada
       const match = matches.get(room.code);
-      if (match && room.status === 'in_game') {
-        match.onHumanReconnected(session.playerId);
+      if (match && (room.status === 'in_game' || room.status === 'finished')) {
+        if (roomManager.isSpectator(room.code, session.playerId)) {
+          match.syncSpectator(session.playerId);
+        } else {
+          match.onHumanReconnected(session.playerId);
+        }
       }
 
       return { ok: true };
@@ -256,6 +260,7 @@ export function createSocketGateway(options: SocketGatewayOptions): SocketGatewa
       }
 
       const prevCode = prevRoom.code;
+      const wasSpectator = roomManager.isSpectator(prevCode, session.playerId);
       const { room, removedRoomCode } = roomManager.leaveRoom(session.playerId);
       void socket.leave(prevCode);
 
@@ -263,7 +268,9 @@ export function createSocketGateway(options: SocketGatewayOptions): SocketGatewa
         removeMatch(removedRoomCode);
         sessionManager.setPlayerRoom(session.playerId, null);
       } else if (room) {
-        if (room.status === 'in_game') {
+        if (wasSpectator) {
+          sessionManager.setPlayerRoom(session.playerId, null);
+        } else if (room.status === 'in_game') {
           matches.get(room.code)?.onHumanDisconnected(session.playerId);
         } else {
           sessionManager.setPlayerRoom(session.playerId, null);
@@ -369,67 +376,61 @@ export function createSocketGateway(options: SocketGatewayOptions): SocketGatewa
         throw new TavernaError('FORBIDDEN', 'Apenas o anfitrião pode iniciar a revanche.');
       }
 
+      // Promove automaticamente espectadores conectados a jogadores (respeitando maxPlayers)
+      roomManager.promoteSpectators(room.code, { ready: true });
+
       const match = startMatchForRoom(room);
       logger.info({ roomCode: room.code }, 'Revanche iniciada');
       return { ok: true, stateVersion: match.getPublicState().stateVersion };
     });
 
-    registerHandler(socket, 'game:action', (payload) => {
-      const session = sessionManager.requireBySocket(socket.id);
-      const room = roomManager.requireRoomByPlayer(session.playerId);
+    const requireActiveMatchForParticipant = (playerId: PlayerId) => {
+      const room = roomManager.requireRoomByPlayer(playerId);
+      if (roomManager.isSpectator(room.code, playerId)) {
+        throw new TavernaError(
+          'FORBIDDEN',
+          'Espectadores não podem executar ações na partida em andamento.',
+        );
+      }
       const match = matches.get(room.code);
       if (!match) {
         throw new TavernaError('GAME_NOT_STARTED', 'Nenhuma partida ativa nesta sala.');
       }
       roomManager.touchRoom(room.code);
+      return match;
+    };
+
+    registerHandler(socket, 'game:action', (payload) => {
+      const session = sessionManager.requireBySocket(socket.id);
+      const match = requireActiveMatchForParticipant(session.playerId);
       const res = match.handleAction(session.playerId, payload);
       return { ok: true, stateVersion: res.stateVersion, duplicate: res.duplicate };
     });
 
     registerHandler(socket, 'game:challenge', (payload) => {
       const session = sessionManager.requireBySocket(socket.id);
-      const room = roomManager.requireRoomByPlayer(session.playerId);
-      const match = matches.get(room.code);
-      if (!match) {
-        throw new TavernaError('GAME_NOT_STARTED', 'Nenhuma partida ativa nesta sala.');
-      }
-      roomManager.touchRoom(room.code);
+      const match = requireActiveMatchForParticipant(session.playerId);
       const res = match.handleChallenge(session.playerId, payload);
       return { ok: true, stateVersion: res.stateVersion, duplicate: res.duplicate };
     });
 
     registerHandler(socket, 'game:block', (payload) => {
       const session = sessionManager.requireBySocket(socket.id);
-      const room = roomManager.requireRoomByPlayer(session.playerId);
-      const match = matches.get(room.code);
-      if (!match) {
-        throw new TavernaError('GAME_NOT_STARTED', 'Nenhuma partida ativa nesta sala.');
-      }
-      roomManager.touchRoom(room.code);
+      const match = requireActiveMatchForParticipant(session.playerId);
       const res = match.handleBlock(session.playerId, payload);
       return { ok: true, stateVersion: res.stateVersion, duplicate: res.duplicate };
     });
 
     registerHandler(socket, 'game:pass', (payload) => {
       const session = sessionManager.requireBySocket(socket.id);
-      const room = roomManager.requireRoomByPlayer(session.playerId);
-      const match = matches.get(room.code);
-      if (!match) {
-        throw new TavernaError('GAME_NOT_STARTED', 'Nenhuma partida ativa nesta sala.');
-      }
-      roomManager.touchRoom(room.code);
+      const match = requireActiveMatchForParticipant(session.playerId);
       const res = match.handlePass(session.playerId, payload);
       return { ok: true, stateVersion: res.stateVersion, duplicate: res.duplicate };
     });
 
     registerHandler(socket, 'game:choose-card', (payload) => {
       const session = sessionManager.requireBySocket(socket.id);
-      const room = roomManager.requireRoomByPlayer(session.playerId);
-      const match = matches.get(room.code);
-      if (!match) {
-        throw new TavernaError('GAME_NOT_STARTED', 'Nenhuma partida ativa nesta sala.');
-      }
-      roomManager.touchRoom(room.code);
+      const match = requireActiveMatchForParticipant(session.playerId);
       const res = match.handleChooseCard(session.playerId, payload);
       return { ok: true, stateVersion: res.stateVersion, duplicate: res.duplicate };
     });
@@ -450,10 +451,11 @@ export function createSocketGateway(options: SocketGatewayOptions): SocketGatewa
       }
 
       const member = room.members.find((m) => m.id === session.playerId);
+      const spectator = room.spectators.get(session.playerId);
       const message: ChatMessage = {
         id: generateId('msg'),
         from: session.playerId,
-        nickname: member?.nickname ?? session.nickname,
+        nickname: member?.nickname ?? spectator?.nickname ?? session.nickname,
         text: sanitized,
         at: Date.now(),
         isBot: false,
@@ -483,7 +485,11 @@ export function createSocketGateway(options: SocketGatewayOptions): SocketGatewa
         emitToRoom(room.code, 'room:state', roomManager.toRoomState(room));
         const match = matches.get(room.code);
         if (match) {
-          match.onHumanReconnected(session.playerId);
+          if (roomManager.isSpectator(room.code, session.playerId)) {
+            match.syncSpectator(session.playerId);
+          } else {
+            match.onHumanReconnected(session.playerId);
+          }
         }
       }
 
@@ -495,11 +501,11 @@ export function createSocketGateway(options: SocketGatewayOptions): SocketGatewa
       const session = sessionManager.unbindSocket(socket.id);
       if (!session) return;
 
-      const { room } = roomManager.handlePlayerDisconnect(session.playerId);
+      const { room, wasSpectator } = roomManager.handlePlayerDisconnect(session.playerId);
       if (room) {
         emitToRoom(room.code, 'room:state', roomManager.toRoomState(room));
         const match = matches.get(room.code);
-        if (match && room.status === 'in_game') {
+        if (match && room.status === 'in_game' && !wasSpectator) {
           match.onHumanDisconnected(session.playerId);
         }
       }

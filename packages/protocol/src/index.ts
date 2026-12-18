@@ -62,6 +62,7 @@ export const TavernEventIdSchema = z.enum([
   'sorte_viajante',
   'cofre_perdido',
 ]);
+export const GameModeSchema = z.enum(['classico', 'relampago', 'caos']);
 export const RoomStatusSchema = z.enum(['lobby', 'in_game', 'finished']);
 export const RoomCodeSchema = z.string().regex(/^[A-Z0-9]{6}$/);
 export const NicknameSchema = z.string().trim().min(2).max(20);
@@ -82,7 +83,7 @@ export const SettingsPatchSchema = z
     randomEvents: z.boolean(),
     maxDurationMinutes: z.number().int().min(3).max(60),
     chatEnabled: z.boolean(),
-    mode: z.literal('classico'),
+    mode: GameModeSchema,
     isPrivate: z.boolean(),
     password: z.string().max(64).nullable(),
   })
@@ -97,7 +98,7 @@ export const RoomSettingsSchema = z.object({
   randomEvents: z.boolean(),
   maxDurationMinutes: z.number().int().min(3).max(60),
   chatEnabled: z.boolean(),
-  mode: z.literal('classico'),
+  mode: GameModeSchema,
   isPrivate: z.boolean(),
   hasPassword: z.boolean(),
 });

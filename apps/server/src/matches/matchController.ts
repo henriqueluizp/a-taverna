@@ -3,7 +3,7 @@ import {
   createBotAgent,
   type BotAgent,
 } from '@taverna/bot-engine';
-import { GAME_CONFIG } from '@taverna/config';
+import { GAME_CONFIG, GAME_MODE_CONFIGS } from '@taverna/config';
 import type { BotPhraseContext } from '@taverna/game-content';
 import {
   createCryptoRng,
@@ -91,9 +91,15 @@ export class MatchController {
     this.turnSeconds = room.settings.turnSeconds;
     this.reactionSeconds = room.settings.reactionSeconds;
     this.maxDurationMinutes = room.settings.maxDurationMinutes;
+    const modeCfg = GAME_MODE_CONFIGS[room.settings.mode];
     this.disconnectBotTakeoverMs =
       options.disconnectBotTakeoverMs ?? GAME_CONFIG.timers.disconnectBotTakeoverSeconds * 1000;
-    this.botDelayScale = options.botDelayScale ?? 1;
+    this.botDelayScale =
+      options.botDelayScale === undefined
+        ? modeCfg.botDelayScale
+        : options.botDelayScale <= 0
+          ? 0
+          : options.botDelayScale * modeCfg.botDelayScale;
     this.turnTimeoutMsOverride = options.turnTimeoutMsOverride;
     this.reactionTimeoutMsOverride = options.reactionTimeoutMsOverride;
 
@@ -110,7 +116,9 @@ export class MatchController {
     this.engine = new TavernaGameEngine({
       roomCode: room.code,
       players: this.playerConfigs,
-      randomEvents: room.settings.randomEvents,
+      randomEvents: modeCfg.randomEventsForced ? true : room.settings.randomEvents,
+      eventIntervalRounds: modeCfg.eventIntervalRounds,
+      initialCoins: modeCfg.initialCoins,
       rng: this.rng,
       turnSeconds: room.settings.turnSeconds,
       reactionSeconds: room.settings.reactionSeconds,
@@ -183,6 +191,12 @@ export class MatchController {
     if (isParticipant) {
       this.emitter.emitToPlayer(playerId, 'game:private-state', this.engine.getPrivateState(playerId));
     }
+  }
+
+  /** Sincroniza APENAS o estado público para um espectador (privacidade estrita). */
+  syncSpectator(playerId: PlayerId): void {
+    const pub = this.engine.getPublicState();
+    this.emitter.emitToPlayer(playerId, 'game:public-state', pub);
   }
 
   handleAction(

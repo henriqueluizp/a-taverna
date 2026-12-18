@@ -1,4 +1,4 @@
-import type { BotDifficulty, BotPersonality, TavernEventId } from '@taverna/shared';
+import type { BotDifficulty, BotPersonality, GameMode, TavernEventId } from '@taverna/shared';
 
 /** Todos os valores de balanceamento centralizados (hipóteses a validar por simulação). */
 export const GAME_CONFIG = {
@@ -127,3 +127,43 @@ export const DIFFICULTIES: Record<BotDifficulty, DifficultyProfile> = {
 
 export const PERSONALITY_IDS = Object.keys(PERSONALITIES) as BotPersonality[];
 export const DIFFICULTY_IDS = Object.keys(DIFFICULTIES) as BotDifficulty[];
+
+export interface GameModeConfig {
+  turnSeconds: number;
+  reactionSeconds: number;
+  eventIntervalRounds: number;
+  initialCoins: number;
+  botDelayScale: number;
+  randomEventsForced: boolean;
+  defaultBotPersonalities?: readonly BotPersonality[];
+}
+
+export const GAME_MODE_CONFIGS: Record<GameMode, GameModeConfig> = {
+  classico: {
+    turnSeconds: GAME_CONFIG.timers.turnSeconds,
+    reactionSeconds: GAME_CONFIG.timers.reactionSeconds,
+    eventIntervalRounds: GAME_CONFIG.events.everyRounds,
+    initialCoins: GAME_CONFIG.start.coins,
+    botDelayScale: 1,
+    randomEventsForced: false,
+  },
+  relampago: {
+    turnSeconds: 15,
+    reactionSeconds: 7,
+    eventIntervalRounds: GAME_CONFIG.events.everyRounds,
+    initialCoins: GAME_CONFIG.start.coins,
+    botDelayScale: 0.45,
+    randomEventsForced: false,
+  },
+  caos: {
+    turnSeconds: GAME_CONFIG.timers.turnSeconds,
+    reactionSeconds: GAME_CONFIG.timers.reactionSeconds,
+    eventIntervalRounds: 2,
+    initialCoins: 4,
+    botDelayScale: 1,
+    randomEventsForced: true,
+    defaultBotPersonalities: ['mentiroso', 'caotico', 'agressivo'],
+  },
+};
+
+export const GAME_MODE_IDS: readonly GameMode[] = ['classico', 'relampago', 'caos'];

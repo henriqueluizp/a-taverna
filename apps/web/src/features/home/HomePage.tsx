@@ -605,8 +605,8 @@ export function HomePage() {
 
                   <TavernButton
                     size="sm"
-                    variant="primary"
-                    disabled={r.status !== 'lobby' || r.members >= r.maxPlayers}
+                    variant={r.status === 'in_game' ? 'secondary' : 'primary'}
+                    disabled={r.status === 'lobby' && r.members >= r.maxPlayers}
                     onClick={() => {
                       if (r.hasPassword) {
                         setRoomCodeInput(r.code);
@@ -617,7 +617,7 @@ export function HomePage() {
                       }
                     }}
                   >
-                    Entrar
+                    {r.status === 'in_game' ? 'Assistir' : 'Entrar'}
                   </TavernButton>
                 </div>
               ))}

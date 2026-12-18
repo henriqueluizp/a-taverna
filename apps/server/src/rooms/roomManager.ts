@@ -1,10 +1,11 @@
 import crypto from 'node:crypto';
-import { GAME_CONFIG } from '@taverna/config';
+import { GAME_CONFIG, GAME_MODE_CONFIGS } from '@taverna/config';
 import { BOT_ROSTER } from '@taverna/game-content';
 import {
   TavernaError,
   type BotDifficulty,
   type BotPersonality,
+  type GameMode,
   type PlayerId,
   type RoomCode,
   type RoomMember,
@@ -25,9 +26,16 @@ export interface SettingsPatch {
   randomEvents?: boolean;
   maxDurationMinutes?: number;
   chatEnabled?: boolean;
-  mode?: 'classico';
+  mode?: GameMode;
   isPrivate?: boolean;
   password?: string | null;
+}
+
+export interface SpectatorRecord {
+  id: PlayerId;
+  nickname: string;
+  avatar: string;
+  connected: boolean;
 }
 
 export interface RoomRecord {
@@ -36,7 +44,7 @@ export interface RoomRecord {
   settings: RoomSettings;
   passwordHash: string | null;
   members: RoomMember[];
-  spectators: Set<PlayerId>;
+  spectators: Map<PlayerId, SpectatorRecord>;
   createdAt: number;
   lastActivityAt: number;
 }
@@ -101,20 +109,26 @@ export class RoomManager {
     let resolvedPersonality: BotPersonality;
     let resolvedDifficulty: BotDifficulty;
 
+    const modePersonalities = GAME_MODE_CONFIGS[room.settings.mode].defaultBotPersonalities;
+    const existingBotCount = room.members.filter((m) => m.isBot).length;
+    const modeDefaultPersonality = modePersonalities?.length
+      ? modePersonalities[existingBotCount % modePersonalities.length]
+      : undefined;
+
     if (candidate) {
       nickname = candidate.name;
       avatar = candidate.avatar;
-      resolvedPersonality = personality ?? candidate.personality;
+      resolvedPersonality = personality ?? modeDefaultPersonality ?? candidate.personality;
       resolvedDifficulty = difficulty ?? room.settings.botDifficulty;
     } else {
-      let idx = room.members.filter((m) => m.isBot).length + 1;
+      let idx = existingBotCount + 1;
       nickname = `Bot ${idx}`;
       while (usedNames.has(nickname)) {
         idx += 1;
         nickname = `Bot ${idx}`;
       }
       avatar = 'bot-baltazar';
-      resolvedPersonality = personality ?? 'estrategista';
+      resolvedPersonality = personality ?? modeDefaultPersonality ?? 'estrategista';
       resolvedDifficulty = difficulty ?? room.settings.botDifficulty;
     }
 
@@ -199,6 +213,15 @@ export class RoomManager {
 
     if (params.settingsPatch) {
       const patch = params.settingsPatch;
+      if (patch.mode !== undefined) {
+        settings.mode = patch.mode;
+        const modeCfg = GAME_MODE_CONFIGS[patch.mode];
+        settings.turnSeconds = modeCfg.turnSeconds;
+        settings.reactionSeconds = modeCfg.reactionSeconds;
+        if (modeCfg.randomEventsForced) {
+          settings.randomEvents = true;
+        }
+      }
       if (patch.maxPlayers !== undefined) settings.maxPlayers = patch.maxPlayers;
       if (patch.turnSeconds !== undefined) settings.turnSeconds = patch.turnSeconds;
       if (patch.reactionSeconds !== undefined) settings.reactionSeconds = patch.reactionSeconds;
@@ -207,8 +230,10 @@ export class RoomManager {
       if (patch.maxDurationMinutes !== undefined)
         settings.maxDurationMinutes = patch.maxDurationMinutes;
       if (patch.chatEnabled !== undefined) settings.chatEnabled = patch.chatEnabled;
-      if (patch.mode !== undefined) settings.mode = patch.mode;
       if (patch.isPrivate !== undefined) settings.isPrivate = patch.isPrivate;
+      if (GAME_MODE_CONFIGS[settings.mode].randomEventsForced) {
+        settings.randomEvents = true;
+      }
       if (patch.password) {
         passwordHash = hashRoomPassword(patch.password, this.secret);
         settings.hasPassword = true;
@@ -231,7 +256,7 @@ export class RoomManager {
       settings,
       passwordHash,
       members: [hostMember],
-      spectators: new Set(),
+      spectators: new Map(),
       createdAt: now,
       lastActivityAt: now,
     };
@@ -273,8 +298,14 @@ export class RoomManager {
       return room;
     }
 
-    if (room.status !== 'lobby') {
-      throw new TavernaError('GAME_ALREADY_STARTED', 'Esta partida já está em andamento.');
+    // Se já é espectador desta sala, reconecta
+    const existingSpectator = room.spectators.get(params.playerId);
+    if (existingSpectator) {
+      existingSpectator.connected = true;
+      existingSpectator.nickname = sanitizeNickname(params.nickname);
+      existingSpectator.avatar = sanitizeAvatar(params.avatar);
+      room.lastActivityAt = this.now();
+      return room;
     }
 
     if (room.passwordHash) {
@@ -283,21 +314,38 @@ export class RoomManager {
       }
     }
 
-    if (room.members.length >= room.settings.maxPlayers) {
-      throw new TavernaError('ROOM_FULL', 'A sala já atingiu o limite máximo de jogadores.');
-    }
-
-    // Se estava em outra sala no lobby, sai dela
+    // Se estava em outra sala no lobby (ou como espectador), sai dela
     const prevCode = this.playerToRoom.get(params.playerId);
     if (prevCode && prevCode !== normalizedCode) {
       const prevRoom = this.rooms.get(prevCode);
-      if (prevRoom && prevRoom.status === 'in_game') {
+      if (
+        prevRoom &&
+        prevRoom.status === 'in_game' &&
+        !prevRoom.spectators.has(params.playerId)
+      ) {
         throw new TavernaError(
           'GAME_ALREADY_STARTED',
           'Você já está em uma partida em andamento em outra sala.',
         );
       }
       this.leaveRoom(params.playerId);
+    }
+
+    // Partida já iniciada ou encerrada: entra como espectador ao vivo
+    if (room.status === 'in_game' || room.status === 'finished') {
+      room.spectators.set(params.playerId, {
+        id: params.playerId,
+        nickname: sanitizeNickname(params.nickname),
+        avatar: sanitizeAvatar(params.avatar),
+        connected: true,
+      });
+      room.lastActivityAt = this.now();
+      this.playerToRoom.set(params.playerId, room.code);
+      return room;
+    }
+
+    if (room.members.length >= room.settings.maxPlayers) {
+      throw new TavernaError('ROOM_FULL', 'A sala já atingiu o limite máximo de jogadores.');
     }
 
     const member: RoomMember = {
@@ -328,6 +376,14 @@ export class RoomManager {
       return { room: null, removedRoomCode: null, newHostId: null };
     }
 
+    // Espectador sai imediatamente em qualquer status da sala
+    if (room.spectators.has(playerId)) {
+      room.spectators.delete(playerId);
+      this.playerToRoom.delete(playerId);
+      room.lastActivityAt = this.now();
+      return { room, removedRoomCode: null, newHostId: null };
+    }
+
     // Em partida ativa: marca desconectado e transfere host se necessário, mas não apaga jogador do motor
     if (room.status === 'in_game') {
       const member = room.members.find((m) => m.id === playerId);
@@ -347,6 +403,10 @@ export class RoomManager {
 
     const remainingHumans = room.members.filter((m) => !m.isBot);
     if (remainingHumans.length === 0) {
+      for (const specId of room.spectators.keys()) {
+        this.playerToRoom.delete(specId);
+      }
+      room.spectators.clear();
       this.rooms.delete(code);
       return { room: null, removedRoomCode: code, newHostId: null };
     }
@@ -358,11 +418,12 @@ export class RoomManager {
   setReady(playerId: PlayerId, ready: boolean): RoomRecord {
     const room = this.requireRoomByPlayer(playerId);
     if (room.status === 'finished') {
-      // Retorno ao lobby após partida finalizada
+      // Retorno ao lobby após partida finalizada: promove espectadores conectados a jogadores
       room.status = 'lobby';
       for (const m of room.members) {
         m.ready = m.isBot || m.isHost;
       }
+      this.promoteSpectators(room.code, { ready: false });
     }
     if (room.status !== 'lobby') {
       throw new TavernaError('GAME_ALREADY_STARTED', 'Não é possível alterar pronto durante a partida.');
@@ -370,11 +431,68 @@ export class RoomManager {
 
     const member = room.members.find((m) => m.id === playerId);
     if (!member) {
+      if (room.spectators.has(playerId)) {
+        room.lastActivityAt = this.now();
+        return room;
+      }
       throw new TavernaError('NOT_IN_ROOM', 'Jogador não encontrado na sala.');
     }
-    member.ready = ready;
+    member.ready = member.isHost ? true : ready;
     room.lastActivityAt = this.now();
     return room;
+  }
+
+  /**
+   * Promove espectadores conectados a jogadores da sala respeitando `maxPlayers`.
+   * Remove espectadores desconectados durante a transição.
+   */
+  promoteSpectators(
+    code: RoomCode,
+    options?: { ready?: boolean },
+  ): { room: RoomRecord; promoted: RoomMember[] } | undefined {
+    const room = this.rooms.get(code.toUpperCase());
+    if (!room) return undefined;
+
+    const promoted: RoomMember[] = [];
+    const defaultReady = options?.ready ?? false;
+
+    for (const [specId, spec] of [...room.spectators.entries()]) {
+      if (!spec.connected) {
+        room.spectators.delete(specId);
+        this.playerToRoom.delete(specId);
+        continue;
+      }
+      if (room.members.length >= room.settings.maxPlayers) {
+        continue;
+      }
+      const member: RoomMember = {
+        id: spec.id,
+        nickname: spec.nickname,
+        avatar: spec.avatar,
+        isBot: false,
+        isHost: false,
+        ready: defaultReady,
+        connected: true,
+      };
+      room.members.push(member);
+      room.spectators.delete(specId);
+      promoted.push(member);
+    }
+
+    if (promoted.length > 0) {
+      room.lastActivityAt = this.now();
+    }
+    return { room, promoted };
+  }
+
+  isSpectator(code: RoomCode, playerId: PlayerId): boolean {
+    const room = this.rooms.get(code.toUpperCase());
+    return Boolean(room?.spectators.has(playerId));
+  }
+
+  isPlayerSpectator(playerId: PlayerId): boolean {
+    const room = this.getRoomByPlayer(playerId);
+    return Boolean(room?.spectators.has(playerId));
   }
 
   updateSettings(playerId: PlayerId, patch: SettingsPatch): RoomRecord {
@@ -395,6 +513,15 @@ export class RoomManager {
       );
     }
 
+    if (patch.mode !== undefined) {
+      room.settings.mode = patch.mode;
+      const modeCfg = GAME_MODE_CONFIGS[patch.mode];
+      if (patch.turnSeconds === undefined) room.settings.turnSeconds = modeCfg.turnSeconds;
+      if (patch.reactionSeconds === undefined) room.settings.reactionSeconds = modeCfg.reactionSeconds;
+      if (modeCfg.randomEventsForced) {
+        room.settings.randomEvents = true;
+      }
+    }
     if (patch.maxPlayers !== undefined) room.settings.maxPlayers = patch.maxPlayers;
     if (patch.turnSeconds !== undefined) room.settings.turnSeconds = patch.turnSeconds;
     if (patch.reactionSeconds !== undefined) room.settings.reactionSeconds = patch.reactionSeconds;
@@ -403,8 +530,11 @@ export class RoomManager {
     if (patch.maxDurationMinutes !== undefined)
       room.settings.maxDurationMinutes = patch.maxDurationMinutes;
     if (patch.chatEnabled !== undefined) room.settings.chatEnabled = patch.chatEnabled;
-    if (patch.mode !== undefined) room.settings.mode = patch.mode;
     if (patch.isPrivate !== undefined) room.settings.isPrivate = patch.isPrivate;
+
+    if (GAME_MODE_CONFIGS[room.settings.mode].randomEventsForced) {
+      room.settings.randomEvents = true;
+    }
 
     if (patch.password !== undefined) {
       if (patch.password === null || patch.password === '') {
@@ -567,20 +697,27 @@ export class RoomManager {
     return room;
   }
 
-  handlePlayerDisconnect(playerId: PlayerId): { room: RoomRecord | null; newHostId: PlayerId | null } {
+  handlePlayerDisconnect(playerId: PlayerId): { room: RoomRecord | null; newHostId: PlayerId | null; wasSpectator: boolean } {
     const code = this.playerToRoom.get(playerId);
-    if (!code) return { room: null, newHostId: null };
+    if (!code) return { room: null, newHostId: null, wasSpectator: false };
     const room = this.rooms.get(code);
-    if (!room) return { room: null, newHostId: null };
+    if (!room) return { room: null, newHostId: null, wasSpectator: false };
+
+    const spectator = room.spectators.get(playerId);
+    if (spectator) {
+      spectator.connected = false;
+      room.lastActivityAt = this.now();
+      return { room, newHostId: null, wasSpectator: true };
+    }
 
     const member = room.members.find((m) => m.id === playerId);
-    if (!member) return { room: null, newHostId: null };
+    if (!member) return { room: null, newHostId: null, wasSpectator: false };
 
     member.connected = false;
     room.lastActivityAt = this.now();
 
     const newHostId = member.isHost ? this.assignNewHostIfNeeded(room) : null;
-    return { room, newHostId };
+    return { room, newHostId, wasSpectator: false };
   }
 
   handlePlayerReconnect(playerId: PlayerId): RoomRecord | null {
@@ -588,6 +725,13 @@ export class RoomManager {
     if (!code) return null;
     const room = this.rooms.get(code);
     if (!room) return null;
+
+    const spectator = room.spectators.get(playerId);
+    if (spectator) {
+      spectator.connected = true;
+      room.lastActivityAt = this.now();
+      return room;
+    }
 
     const member = room.members.find((m) => m.id === playerId);
     if (!member) return null;
@@ -683,12 +827,16 @@ export class RoomManager {
   }
 
   toRoomState(room: RoomRecord): RoomState {
+    let connectedSpectators = 0;
+    for (const spec of room.spectators.values()) {
+      if (spec.connected) connectedSpectators += 1;
+    }
     return {
       code: room.code,
       status: room.status,
       settings: { ...room.settings },
       members: room.members.map((m) => ({ ...m })),
-      spectators: room.spectators.size,
+      spectators: connectedSpectators,
     };
   }
 
@@ -708,6 +856,9 @@ export class RoomManager {
           if (!member.isBot) {
             this.playerToRoom.delete(member.id);
           }
+        }
+        for (const specId of room.spectators.keys()) {
+          this.playerToRoom.delete(specId);
         }
         this.rooms.delete(code);
         removed.push(code);
